@@ -1,7 +1,3 @@
-output "sso_instance_arn" {
-  value = local.sso_instance_arn
-}
-
 output "admin_group_id" {
   value = aws_identitystore_group.cloud_admins.group_id
 }

@@ -512,12 +512,6 @@ variable "enable_cloudtrail" {
   default     = false
 }
 
-variable "is_organization_trail" {
-  type        = bool
-  description = "Organization trail. Needs the management or a delegated admin account."
-  default     = false
-}
-
 variable "cloudtrail_data_events_enabled" {
   type        = bool
   description = "S3 and Lambda data events (billed per event)."
