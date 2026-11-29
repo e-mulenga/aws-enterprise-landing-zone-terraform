@@ -189,6 +189,15 @@ else
   warn "No backup vault found with environment prefix '${ENV}'"
 fi
 
+# ---- 11. SESSION MANAGER BASELINE (optional) ----------------
+header "Systems Manager baseline"
+if aws ssm describe-document --name "SSM-SessionManagerRunShell" \
+  --region "${AWS_REGION}" >/dev/null 2>&1; then
+  pass "Session Manager preferences document found"
+else
+  warn "Session Manager preferences document not found (enable_ssm_baseline may be off)"
+fi
+
 # ---- SUMMARY ------------------------------------------------
 echo ""
 echo "============================================"

@@ -17,5 +17,8 @@ The stack is built to stay cheap by default. Everything that bills per hour is o
 | Log archives | `log_archive_expiry_days` = 730, access logs 90 days | A regulation requires longer retention |
 | Anomaly detection | on (free) | Never turn off |
 | Budgets | per environment | Adjust `monthly_budget_usd` |
+| FinOps guardrails | on; one budget per OU with accounts | First two action-enabled budgets are free, then billed per budget-day; lower `finops_guardrails` or set the approval to manual |
+| Resource sharing (RAM), Service Catalog, Cost Anomaly Detection | on; no additional charge | N/A |
+| Systems Manager baseline | on; Session Manager and standard parameters are free | Session log storage is billed, keep retention short outside prod |
 
 Interface endpoints cost per endpoint per AZ per hour plus per GB; with the default tier-1 list this is the first place spend appears when enabled, so enable them service by service.

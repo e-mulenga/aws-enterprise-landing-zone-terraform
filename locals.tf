@@ -115,3 +115,67 @@ locals {
 
   ou_scps = merge(local.builtin_ou_scps, var.ou_scps)
 }
+
+# ============================================================
+# IAM Identity Center (SSO) instance and identity store
+# ============================================================
+locals {
+  sso_instance_arn  = var.enable_identity_center ? try(module.iam_identity_center[0].sso_instance_arn, null) : null
+  identity_store_id = var.enable_identity_center ? try(module.iam_identity_center[0].identity_store_id, null) : null
+  has_sso_instance  = local.sso_instance_arn != null && local.sso_instance_arn != ""
+}
+
+# ============================================================
+# Sharing, Systems Manager and FinOps helpers
+# ============================================================
+locals {
+  # OU ARNs, the principal format RAM and Budgets expect.
+  ou_arns = {
+    for k, id in module.organization.ou_ids : k => "arn:${data.aws_partition.current.partition}:organizations::${module.organization.master_account_id}:ou/${module.organization.organization_id}/${id}"
+  }
+
+  ram_subnet_arns = [
+    for id in module.networking_af_south_1.private_subnet_ids :
+    "arn:${data.aws_partition.current.partition}:ec2:${module.networking_af_south_1.region}:${data.aws_caller_identity.current.account_id}:subnet/${id}"
+  ]
+
+  # Built-in shares appear only when at least one OU is named; extra shares come straight from var.ram_extra_shares.
+  ram_builtin_shares = {
+    "private-subnets" = {
+      resource_arns = local.ram_subnet_arns
+      principals    = [for k in var.ram_share_private_subnets_with_ous : local.ou_arns[k]]
+    }
+    "dns-firewall" = {
+      resource_arns = [try(module.dns_security_af_south_1[0].firewall_rule_group_arn, "")]
+      principals    = [for k in var.ram_share_dns_firewall_with_ous : local.ou_arns[k]]
+    }
+  }
+
+  ram_shares = merge(
+    {
+      for k, s in local.ram_builtin_shares : k => s
+      if length(s.principals) > 0 && (k != "dns-firewall" || length(module.dns_security_af_south_1) > 0)
+    },
+    {
+      for name, s in var.ram_extra_shares : name => {
+        resource_arns = s.resource_arns
+        principals    = [for k in s.ou_keys : local.ou_arns[k]]
+      }
+    },
+  )
+
+  # Non-secret Landing Zone values published to Parameter Store under /<organisation>/<environment>/.
+  ssm_parameters = merge(
+    {
+      "regions/primary"                    = { value = module.networking_af_south_1.region }
+      "regions/dr"                         = { value = module.networking_eu_west_1.region }
+      "regions/allowed"                    = { value = join(",", var.allowed_regions), type = "StringList" }
+      "network/primary/vpc-id"             = { value = module.networking_af_south_1.vpc_id }
+      "network/primary/vpc-cidr"           = { value = module.networking_af_south_1.vpc_cidr_block }
+      "network/primary/private-subnet-ids" = { value = join(",", module.networking_af_south_1.private_subnet_ids), type = "StringList" }
+      "logging/cloudtrail-bucket"          = { value = module.logging.cloudtrail_bucket_name }
+      "logging/config-bucket"              = { value = module.logging.config_bucket_name }
+    },
+    { for k, v in var.ssm_extra_parameters : k => { value = v } },
+  )
+}

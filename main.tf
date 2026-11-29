@@ -179,7 +179,7 @@ module "iam_identity_center" {
   source = "./modules/iam-identity-center"
 
   providers = {
-    aws = aws.us-east-1
+    aws = aws.us_east_1
   }
 
   environment            = var.environment
@@ -191,7 +191,7 @@ module "iam_identity_center" {
   depends_on = [module.accounts]
 }
 
-# ---- 11. Backup --------------------------------------------
+# ---- 11. Backup (af-south-1 -> eu-west-1) --------------------------
 module "backup" {
   count  = var.enable_backup ? 1 : 0
   source = "./modules/backup"
@@ -433,6 +433,7 @@ module "github_oidc" {
   organization_name = var.organization_name
   create_provider   = var.github_oidc_mode == "create"
   roles             = var.github_oidc_roles
+  repositories      = var.github_oidc_repositories
 }
 
 # ---- 18. IAM Access Analyzer (free) -----------------------------
@@ -536,4 +537,79 @@ module "observability" {
   environment       = var.environment
   organization_name = var.organization_name
   organization_id   = module.organization.organization_id
+}
+
+# ---- 26. FinOps guardrails: per-OU budgets, SCP spend lock, per-account anomalies (free) ----
+module "finops_guardrails" {
+  count  = var.enable_finops_guardrails ? 1 : 0
+  source = "./modules/finops-guardrails"
+
+  environment       = var.environment
+  organization_name = var.organization_name
+  alert_email       = var.budget_alert_email != "" ? var.budget_alert_email : var.alert_email
+
+  guardrails = {
+    for k, g in var.finops_guardrails : k => merge(g, {
+      ou_id  = module.organization.ou_ids[g.ou_key]
+      ou_arn = local.ou_arns[g.ou_key]
+    })
+    if contains(keys(module.organization.ou_ids), g.ou_key)
+  }
+
+  approval_model                 = var.finops_budget_action_approval
+  denied_actions                 = var.finops_denied_actions
+  exempt_principal_arns          = var.finops_exempt_principal_arns
+  enable_account_anomaly_monitor = var.enable_cost_anomaly_detection
+  anomaly_threshold_usd          = var.cost_anomaly_threshold_usd
+
+  depends_on = [module.accounts, module.monitoring]
+}
+
+# ---- 27. Resource sharing with AWS RAM (free) -------------------
+module "resource_sharing" {
+  count  = var.enable_resource_sharing ? 1 : 0
+  source = "./modules/resource-sharing"
+
+  providers = {
+    aws = aws.af_south_1
+  }
+
+  environment       = var.environment
+  organization_name = var.organization_name
+  shares            = local.ram_shares
+
+  depends_on = [module.organization, module.networking_af_south_1]
+}
+
+check "ram_dns_firewall_share_has_a_rule_group" {
+  assert {
+    condition     = length(var.ram_share_dns_firewall_with_ous) == 0 || length(module.dns_security_af_south_1) > 0
+    error_message = "ram_share_dns_firewall_with_ous needs the DNS Firewall rule group: set dns_blocked_domains so the dns-security module creates it."
+  }
+}
+
+# ---- 28. Systems Manager baseline: Session Manager and Parameter Store (free) ----
+module "ssm_baseline" {
+  count  = var.enable_ssm_baseline ? 1 : 0
+  source = "./modules/ssm-baseline"
+
+  environment                    = var.environment
+  organization_name              = var.organization_name
+  log_retention_days             = var.log_retention_days
+  idle_session_timeout_minutes   = var.ssm_session_idle_timeout_minutes
+  enable_default_host_management = var.ssm_default_host_management
+  parameters                     = local.ssm_parameters
+}
+
+# ---- 29. Service Catalog: self-service, pre-approved products (free) ----
+module "service_catalog" {
+  count  = var.enable_service_catalog ? 1 : 0
+  source = "./modules/service-catalog"
+
+  environment             = var.environment
+  organization_name       = var.organization_name
+  share_with_ou_ids       = [for k in var.service_catalog_share_with_ous : module.organization.ou_ids[k]]
+  principal_role_patterns = var.service_catalog_principal_role_patterns
+
+  depends_on = [module.organization]
 }

@@ -200,6 +200,54 @@ SCPs are enforced at the IAM policy evaluation layer, above any member account I
 
 ---
 
+## Service: FinOps Guardrails (AWS Budgets actions, Cost Anomaly Detection)
+
+### 1. Why It Was Selected
+Per-OU budgets with a budget action that attaches a spend-lock SCP give each OU a ceiling that is enforced, not only reported.
+
+### 2. Problem It Solves
+Alerts alone do not stop a runaway sandbox. The spend-lock SCP blocks new spend while leaving existing resources and administrators untouched. Reversal is manual.
+
+### 3. Well-Architected Alignment
+- **Cost Optimization:** Enforced ceilings per OU and anomaly detection
+- **Operational Excellence:** Approval defaults to manual and exempt principals are explicit
+
+## Service: AWS Resource Access Manager
+
+### 1. Why It Was Selected
+RAM shares subnets and the DNS Firewall rule group with OUs instead of duplicating networks per account.
+
+### 2. Problem It Solves
+Per-account copies of shared network resources drift and cost more. Organisation-level shares keep one owner.
+
+### 3. Well-Architected Alignment
+- **Security:** One governed copy of shared resources
+- **Cost Optimization:** No duplicated NAT or networks
+
+## Service: AWS Systems Manager baseline
+
+### 1. Why It Was Selected
+Session Manager removes inbound SSH and bastions, and logs every session.
+
+### 2. Problem It Solves
+Unlogged shell access and unmanaged hosts. The baseline provides a session document, log group, instance profile and shared parameters.
+
+### 3. Well-Architected Alignment
+- **Security:** No inbound ports, auditable sessions
+- **Operational Excellence:** Shared parameters and a managed-instance baseline
+
+## Service: AWS Service Catalog
+
+### 1. Why It Was Selected
+A portfolio shared with OUs lets teams launch approved products through a restricted launch role.
+
+### 2. Problem It Solves
+Teams need self-service without broad IAM permissions to create the underlying resources.
+
+### 3. Well-Architected Alignment
+- **Security:** Least privilege through the launch role
+- **Operational Excellence:** Standardised, versioned products
+
 ## Service: AWS Backup
 
 ### 1. Why It Was Selected

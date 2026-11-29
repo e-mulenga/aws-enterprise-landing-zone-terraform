@@ -435,6 +435,18 @@ terraform plan -var-file="environments/prod/terraform.tfvars"
 # Expect: No changes
 ```
 
+### 7.5 FinOps Guardrails and Shared Resources
+
+- An OU with no accounts gets no budget and is listed in the `finops_skipped_guardrails` output. Re-apply after vending accounts into the OU.
+- The spend-lock SCP is attached by a budget action. To reverse it, detach the policy from the OU (`aws organizations detach-policy`) once the budget is reviewed; the action will not re-fire until the next breach.
+- If `SSM-SessionManagerRunShell` already exists in the account, import it before applying:
+
+```bash
+terraform import 'module.ssm_baseline[0].aws_ssm_document.session_preferences' SSM-SessionManagerRunShell
+```
+
+- After enabling Default Host Management, confirm it with `aws ssm get-service-setting --setting-id <arn from the module output>`.
+
 ---
 
 ## Section 8: Maintenance Schedule

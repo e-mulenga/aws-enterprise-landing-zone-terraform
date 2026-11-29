@@ -7,7 +7,7 @@
 # Requires AdministratorAccess on the management account.
 #
 # Usage:
-#   ENV=dev ORG=acme-enterprise AWS_REGION=af-south-1 bash scripts/bootstrap-state.sh
+#   ENV=dev ORG=your-organisation-name AWS_REGION=af-south-1 bash scripts/bootstrap-state.sh
 # ============================================================
 
 set -euo pipefail

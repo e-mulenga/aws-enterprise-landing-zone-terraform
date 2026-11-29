@@ -20,7 +20,15 @@
         "organizations:DetachPolicy",
         "organizations:EnablePolicyType",
         "organizations:EnableAWSServiceAccess",
-        "organizations:RegisterDelegatedAdministrator"
+        "organizations:RegisterDelegatedAdministrator",
+        "organizations:ListAccountsForParent",
+        "organizations:ListChildren",
+        "organizations:ListParents",
+        "organizations:ListTargetsForPolicy",
+        "organizations:ListTagsForResource",
+        "organizations:UpdatePolicy",
+        "organizations:DeletePolicy",
+        "organizations:ListAWSServiceAccessForOrganization"
       ],
       "Resource": "*"
     },
@@ -180,7 +188,15 @@
         "iam:UpdateAssumeRolePolicy",
         "iam:CreateOpenIDConnectProvider",
         "iam:GetOpenIDConnectProvider",
-        "iam:DeleteOpenIDConnectProvider"
+        "iam:DeleteOpenIDConnectProvider",
+        "iam:CreateInstanceProfile",
+        "iam:DeleteInstanceProfile",
+        "iam:GetInstanceProfile",
+        "iam:AddRoleToInstanceProfile",
+        "iam:RemoveRoleFromInstanceProfile",
+        "iam:ListInstanceProfilesForRole",
+        "iam:TagOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint"
       ],
       "Resource": "*"
     },
@@ -204,7 +220,9 @@
         "logs:DeleteMetricFilter",
         "logs:DescribeMetricFilters",
         "logs:AssociateKmsKey",
-        "logs:TagLogGroup"
+        "logs:TagLogGroup",
+        "logs:TagResource",
+        "logs:ListTagsForResource"
       ],
       "Resource": "*"
     },
@@ -215,7 +233,14 @@
         "budgets:CreateBudget",
         "budgets:ModifyBudget",
         "budgets:DeleteBudget",
-        "budgets:ViewBudget"
+        "budgets:ViewBudget",
+        "budgets:CreateBudgetAction",
+        "budgets:DescribeBudgetAction",
+        "budgets:DescribeBudgetActionsForBudget",
+        "budgets:UpdateBudgetAction",
+        "budgets:DeleteBudgetAction",
+        "budgets:TagResource",
+        "budgets:ListTagsForResource"
       ],
       "Resource": "*"
     },
@@ -261,9 +286,114 @@
       "Resource": "*"
     },
     {
+      "Sid": "CostExplorerAnomalyDetection",
+      "Effect": "Allow",
+      "Action": [
+        "ce:CreateAnomalyMonitor",
+        "ce:GetAnomalyMonitors",
+        "ce:UpdateAnomalyMonitor",
+        "ce:DeleteAnomalyMonitor",
+        "ce:CreateAnomalySubscription",
+        "ce:GetAnomalySubscriptions",
+        "ce:UpdateAnomalySubscription",
+        "ce:DeleteAnomalySubscription",
+        "ce:TagResource",
+        "ce:UntagResource",
+        "ce:ListTagsForResource"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ResourceAccessManager",
+      "Effect": "Allow",
+      "Action": [
+        "ram:CreateResourceShare",
+        "ram:UpdateResourceShare",
+        "ram:DeleteResourceShare",
+        "ram:GetResourceShares",
+        "ram:AssociateResourceShare",
+        "ram:DisassociateResourceShare",
+        "ram:GetResourceShareAssociations",
+        "ram:ListResources",
+        "ram:ListPrincipals",
+        "ram:TagResource",
+        "ram:UntagResource",
+        "ram:EnableSharingWithAwsOrganization"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "SystemsManagerBaseline",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:CreateDocument",
+        "ssm:UpdateDocument",
+        "ssm:DeleteDocument",
+        "ssm:DescribeDocument",
+        "ssm:GetDocument",
+        "ssm:ModifyDocumentPermission",
+        "ssm:DescribeDocumentPermission",
+        "ssm:PutParameter",
+        "ssm:DeleteParameter",
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:DescribeParameters",
+        "ssm:ListTagsForResource",
+        "ssm:AddTagsToResource",
+        "ssm:RemoveTagsFromResource",
+        "ssm:GetServiceSetting",
+        "ssm:UpdateServiceSetting",
+        "ssm:ResetServiceSetting"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ServiceCatalog",
+      "Effect": "Allow",
+      "Action": [
+        "servicecatalog:CreatePortfolio",
+        "servicecatalog:UpdatePortfolio",
+        "servicecatalog:DeletePortfolio",
+        "servicecatalog:DescribePortfolio",
+        "servicecatalog:CreateProduct",
+        "servicecatalog:UpdateProduct",
+        "servicecatalog:DeleteProduct",
+        "servicecatalog:DescribeProductAsAdmin",
+        "servicecatalog:CreateProvisioningArtifact",
+        "servicecatalog:UpdateProvisioningArtifact",
+        "servicecatalog:DeleteProvisioningArtifact",
+        "servicecatalog:DescribeProvisioningArtifact",
+        "servicecatalog:ListProvisioningArtifacts",
+        "servicecatalog:AssociateProductWithPortfolio",
+        "servicecatalog:DisassociateProductFromPortfolio",
+        "servicecatalog:AssociatePrincipalWithPortfolio",
+        "servicecatalog:DisassociatePrincipalFromPortfolio",
+        "servicecatalog:ListPrincipalsForPortfolio",
+        "servicecatalog:ListPortfoliosForProduct",
+        "servicecatalog:CreateConstraint",
+        "servicecatalog:UpdateConstraint",
+        "servicecatalog:DeleteConstraint",
+        "servicecatalog:DescribeConstraint",
+        "servicecatalog:ListConstraintsForPortfolio",
+        "servicecatalog:CreatePortfolioShare",
+        "servicecatalog:DeletePortfolioShare",
+        "servicecatalog:DescribePortfolioShares",
+        "servicecatalog:ListPortfolioAccess",
+        "servicecatalog:EnableAWSOrganizationsAccess",
+        "servicecatalog:DescribePortfolioShareStatus",
+        "servicecatalog:TagResource",
+        "servicecatalog:UntagResource",
+        "servicecatalog:ListTagsForResource"
+      ],
+      "Resource": "*"
+    },
+    {
       "Sid": "STSAssumeRole",
       "Effect": "Allow",
-      "Action": ["sts:AssumeRole", "sts:GetCallerIdentity"],
+      "Action": [
+        "sts:AssumeRole",
+        "sts:GetCallerIdentity"
+      ],
       "Resource": [
         "arn:aws:iam::*:role/OrganizationAccountAccessRole",
         "arn:aws:iam::*:role/TerraformDeploymentRole"

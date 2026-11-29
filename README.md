@@ -109,6 +109,10 @@ Organisations migrating to or growing on AWS frequently encounter:
 - 9 CloudWatch metric filter alarms + security dashboard
 - AWS Budgets with 80% and 100% threshold alerts
 - Interface VPC Endpoints (AWS PrivateLink) for 11 AWS services in af-south-1 and eu-west-1, so workloads reach AWS APIs privately without Internet or NAT dependency
+- FinOps guardrails: per-OU budgets with an optional spend-lock SCP applied by a budget action
+- AWS RAM resource sharing of private subnets and the DNS Firewall rule group with OUs
+- Systems Manager baseline: Session Manager document, session logging, instance profile and shared parameters
+- Service Catalog portfolio shared with OUs, with a launch role and starter products
 
 ---
 
@@ -263,11 +267,7 @@ flowchart TD
 - Security Hub configuration
 
 **Consumed by:**
-- `terraform-enterprise-module-library` — uses account IDs and KMS keys
-- `aws-devsecops-pipeline` — uses IAM Identity Center and account structure
-- `aws-cloud-security-operations-center` — extends GuardDuty and Security Hub
-- `aws-secure-eks-platform` — deploys into workload accounts provisioned here
-- `multi-cloud-governance` — ingests Security Hub findings
+- `all-aws-downstream-repositories` — uses all resouces created in this repository
 
 ---
 
@@ -290,6 +290,10 @@ flowchart TD
 | AWS Budgets | Cost alerting at 80% and 100% | Management |
 | AWS IAM | Cross-account deployment roles, Config recorder role | All accounts |
 | AWS PrivateLink (Interface VPC Endpoints) | Private connectivity to SQS, SNS, Secrets Manager, CloudWatch Logs, EventBridge, KMS, CloudWatch, X-Ray, ECR (API and Docker) and STS without Internet or NAT | Shared VPCs (af-south-1, eu-west-1) |
+| AWS Budgets actions + Cost Anomaly Detection | Per-OU budgets, spend-lock SCP, anomaly monitors (finops-guardrails) | Management |
+| AWS Resource Access Manager | Share private subnets and the DNS Firewall rule group with OUs | Management / Shared |
+| AWS Systems Manager | Session Manager baseline, session logging, shared parameters | Management / Shared |
+| AWS Service Catalog | Governed self-service portfolio shared with OUs | Shared |
 | DNS | Route53 governance and certificate management | |
 | AI Governance | Responsible AI controls, Bedrock guardrails and model governance | AI/ML Accounts |
 
@@ -346,7 +350,7 @@ flowchart TD
 
 **Why selected:** ML-powered threat detection requiring no agents, no infrastructure, and no tuning. Analyses CloudTrail, VPC Flow Logs, DNS logs, S3 data events, EKS audit logs, and performs malware scanning on EC2 EBS volumes.
 
-**Problem it solves:** Human review of raw CloudTrail logs is impractical at scale. GuardDuty's ML models surface the signal from the noise — detecting credential compromise, C2 communication, and data exfiltration patterns.
+**Problem it solves:** Human review of raw CloudTrail logs is impractical at scale. GuardDuty's ML models surface the signal from the noise - detecting credential compromise, C2 communication, and data exfiltration patterns.
 
 **Alternatives considered:** Manual CloudTrail log analysis, third-party SIEM ingestion, Splunk Cloud. GuardDuty is zero-infrastructure, priced per data volume analysed, and has no false-positive tuning burden for common detections.
 
@@ -373,11 +377,11 @@ flowchart TD
 
 ### AWS KMS (Customer-Managed Keys)
 
-**Why selected:** Separate CMKs per service provide cryptographic isolation — a compromised CloudTrail key cannot decrypt GuardDuty findings. KMS provides automatic annual rotation, full audit trail in CloudTrail, and fine-grained key policies.
+**Why selected:** Separate CMKs per service provide cryptographic isolation - a compromised CloudTrail key cannot decrypt GuardDuty findings. KMS provides automatic annual rotation, full audit trail in CloudTrail, and fine-grained key policies.
 
-**Problem it solves:** AWS default encryption (SSE-S3, aws/s3) provides encryption but no key governance — the account root can always decrypt. CMKs enable deny-decryption conditions and key-level audit logging.
+**Problem it solves:** AWS default encryption (SSE-S3, aws/s3) provides encryption but no key governance - the account root can always decrypt. CMKs enable deny-decryption conditions and key-level audit logging.
 
-**Alternatives considered:** AWS managed keys (aws/s3, aws/cloudtrail) — simpler but no customer key policy control. CloudHSM — dedicated HSM for FIPS 140-3 Level 3, warranted for very high compliance environments but 10× the cost.
+**Alternatives considered:** AWS managed keys (aws/s3, aws/cloudtrail) - simpler but no customer key policy control. CloudHSM — dedicated HSM for FIPS 140-3 Level 3, warranted for very high compliance environments but 10× the cost.
 
 **Well-Architected alignment:**
 - Security: Encryption-at-rest with customer-controlled key lifecycle
@@ -390,13 +394,13 @@ flowchart TD
 **Why selected:** SCPs are the only AWS mechanism that can constrain even the root account of a member account. They act as an account-level permission boundary, enforcing guardrails regardless of what IAM policies are attached.
 
 **Policies deployed:**
-1. `DenyPublicS3` — prevents any S3 public ACL or disabling of block-public-access
-2. `DenyRootAccountUsage` — prevents any action by the root principal
-3. `DenyNonApprovedRegions` — restricts activity to approved AWS regions
-4. `DenyDisableCloudTrail` — prevents stopping, deleting, or modifying trails
-5. `DenyDisableSecurityServices` — prevents disabling GuardDuty, Security Hub, Config, Access Analyzer
-6. `RequireIMDSv2` — enforces token-based metadata service on EC2
-7. `DenyUnencryptedTransit` — denies S3/SQS/SNS requests without TLS
+1. `DenyPublicS3` - prevents any S3 public ACL or disabling of block-public-access
+2. `DenyRootAccountUsage` - prevents any action by the root principal
+3. `DenyNonApprovedRegions` - restricts activity to approved AWS regions
+4. `DenyDisableCloudTrail` - prevents stopping, deleting, or modifying trails
+5. `DenyDisableSecurityServices` - prevents disabling GuardDuty, Security Hub, Config, Access Analyzer
+6. `RequireIMDSv2` - enforces token-based metadata service on EC2
+7. `DenyUnencryptedTransit` - denies S3/SQS/SNS requests without TLS
 
 **Well-Architected alignment:**
 - Security: Preventive controls at the highest enforcement level
@@ -498,12 +502,16 @@ aws-enterprise-landing-zone-terraform/
 │   ├── tag-policies/              # Organisation tag policy (report-only by default)
 │   ├── cost-reporting/            # Cost and Usage Report delivered to S3 in us-east-1 (opt-in)
 │   ├── dns-security/              # Route 53 Resolver query logging and DNS Firewall blocklist (opt-in)
+│   ├── finops-guardrails/         # Per-OU budgets, budget action spend-lock SCP, anomaly monitors (opt-in)
+│   ├── resource-sharing/          # AWS RAM shares for private subnets, DNS Firewall and extra resources (opt-in)
+│   ├── ssm-baseline/              # Session Manager document, logging, instance profile, shared parameters (opt-in)
+│   ├── service-catalog/           # Portfolio, launch role, starter products and OU shares (opt-in)
 │   ├── observability/             # CloudWatch cross-account observability sink (opt-in)
 │   └── monitoring/                # Operational visibility, CloudWatch dashboards, alarms, EventBridge integration, SNS notifications and budgets
 │
 ├── environments/
 │   ├── dev/
-│   │   ├── backend.tf             # S3 state bucket + DynamoDB lock (dev)
+│   │   ├── backend.tf             # S3 state bucket
 │   │   └── terraform.tfvars.example
 │   ├── test/
 │   │   ├── backend.tf
@@ -539,16 +547,17 @@ aws-enterprise-landing-zone-terraform/
 ├── CONTRIBUTING.md
 ├── SECURITY.md
 └── README.md
+
 ```
 
 ### Module Design Principles
 
-- **One module per concern** — clear separation, independent testability
-- **No hardcoded values** — every region, ID, email, and name is a variable
-- **Explicit provider passing** — security and logging modules use named providers for cross-account role assumption
-- **`prevent_destroy` on accounts** — AWS account deletion is irreversible; Terraform lifecycle guards it
-- **`for_each` over `count`** — named resources enable targeted plans and apply operations
-- **Sensitive output marking** — KMS key ARNs marked `sensitive = true`
+- **One module per concern** - clear separation, independent testability
+- **No hardcoded values** - every region, ID, email, and name is a variable
+- **Explicit provider passing** - security and logging modules use named providers for cross-account role assumption
+- **`prevent_destroy` on accounts** - AWS account deletion is irreversible; Terraform lifecycle guards it
+- **`for_each` over `count`** - named resources enable targeted plans and apply operations
+- **Sensitive output marking** - KMS key ARNs marked `sensitive = true`
 
 ---
 
@@ -584,17 +593,18 @@ These credentials are intentionally excluded from the public repository.
 Development, Test, and Production deployment workflows are gated using GitHub Environments and AWS OIDC Federation.
 
 This approach demonstrates enterprise-grade DevSecOps practices while protecting cloud credentials and operational infrastructure.
+
 ```
 
 ---
 
-### Step 1 — Bootstrap Remote State
+### Step 1 - Bootstrap Remote State
 
 Run once per environment before `terraform init`:
 
 ```bash
 # Replace with your organisation short name
-export ORG="acme-enterprise"
+export ORG="your-organisation-name"
 export ENV="dev"
 export AWS_REGION="af-south-1"
 
@@ -605,7 +615,7 @@ Update `environments/${ENV}/backend.tf` with the output bucket and table names.
 
 ---
 
-### Step 2 — Configure OIDC for GitHub Actions
+### Step 2 - Configure OIDC for GitHub Actions
 
 ```bash
 export GITHUB_ORG="your-github-org"
@@ -626,7 +636,7 @@ Add the output role ARNs as GitHub repository secrets:
 
 ---
 
-### Step 3 — Configure Variables
+### Step 3 - Configure Variables
 
 ```bash
 cp environments/dev/terraform.tfvars.example environments/dev/terraform.tfvars
@@ -646,11 +656,11 @@ interface_endpoints_fallback_to_dr           = true   # a service af-south-1 doe
 
 ---
 
-### Step 4 — Two-Phase Apply
+### Step 4 - Two-Phase Apply
 
 AWS Organizations accounts must be created before cross-account providers can assume roles. Split the apply:
 
-**Phase 1 — Organisation and accounts (management account only)**
+**Phase 1 - Organisation and accounts (management account only)**
 ```bash
 terraform init -backend-config="environments/dev/backend.tf" -reconfigure
 
@@ -670,14 +680,14 @@ terraform output -json | jq '{
 
 Update `terraform.tfvars` with the account IDs, then run Phase 2:
 
-**Phase 2 — All remaining modules**
+**Phase 2 - All remaining modules**
 ```bash
 terraform apply -var-file="environments/dev/terraform.tfvars"
 ```
 
 ---
 
-### Step 5 — Validate
+### Step 5 - Validate
 
 ```bash
 export ENV="dev"
@@ -874,7 +884,7 @@ Security Hub CRITICAL/HIGH → EventBridge → SNS → Slack #cloud-security
 - **S3 Cross-Region Replication:** CloudTrail and Config logs replicated automatically
 - **KMS Multi-Region Keys:** Enable decryption in DR region without re-encryption
 - **Terraform State:** Backed up via S3 versioning (30 retained versions)
-- **AWS Organisations:** Global service — no regional DR required
+- **AWS Organisations:** Global service - no regional DR required
 
 ### Recovery Procedures
 
@@ -903,6 +913,9 @@ See [`runbooks/disaster-recovery.md`](runbooks/disaster-recovery.md) for step-by
 | S3 (logs) | Storage + requests | Lifecycle to STANDARD_IA (90d) → GLACIER (365d) |
 | AWS Backup | Storage + restore | Cold storage after 30 days |
 | Interface VPC Endpoints (PrivateLink) | Hourly per endpoint per AZ + per GB processed | Off by default; enable per Region; start with Tier 1; offsets NAT Gateway data processing |
+| Budgets actions | First two action-enabled budgets free, then per action-enabled budget per day | One budget per OU; the spend-lock approval defaults to manual |
+| Cost Anomaly Detection, RAM, Service Catalog | No additional charge | N/A |
+| Systems Manager (Session Manager, parameters) | Standard parameters and Session Manager are free; log storage is billed | Short log retention in dev |
 
 ### Environment-Specific Cost Controls
 
@@ -923,13 +936,13 @@ See [`runbooks/disaster-recovery.md`](runbooks/disaster-recovery.md) for step-by
 
 | Component | Estimated Cost (USD/month) |
 |---|---|
-| CloudTrail (org trail) | $5–15 |
-| GuardDuty (5 accounts) | $30–80 |
+| CloudTrail (org trail) | $5-15 |
+| GuardDuty (5 accounts) | $30-80 |
 | Security Hub | $10–25 |
-| Config (20 rules, 5 accounts) | $25–60 |
+| Config (20 rules, 5 accounts) | $25-60 |
 | KMS (4 keys) | $4 |
-| S3 log storage (first year) | $10–30 |
-| CloudWatch | $5–15 |
+| S3 log storage (first year) | $10-30 |
+| CloudWatch | $5-15 |
 | **Total** | **~$89–229/month** |
 
 ---
@@ -1078,23 +1091,23 @@ aws securityhub get-findings \
 
 ### "Walk me through how you secure a multi-account AWS environment."
 
-> "I start with AWS Organizations and enable SCPs at the root level — these are the highest-priority guardrails that not even a member account's root user can bypass. In this Landing Zone, I deployed seven SCPs: preventing root usage, blocking public S3, restricting regions, protecting the audit services from being disabled, and enforcing IMDSv2 and TLS. The detective layer sits in a dedicated Security account: GuardDuty for threat detection with ML-based anomaly detection across CloudTrail, VPC Flow Logs, S3, and EKS; Security Hub aggregating compliance posture across CIS, FSBP, and NIST 800-53; and AWS Config recording every configuration change with 20 managed rules. CloudTrail runs as a single organisation-level trail, which is more cost-effective than per-account trails and automatically covers every new account."
+> "I start with AWS Organizations and enable SCPs at the root level - these are the highest-priority guardrails that not even a member account's root user can bypass. In this Landing Zone, I deployed seven SCPs: preventing root usage, blocking public S3, restricting regions, protecting the audit services from being disabled, and enforcing IMDSv2 and TLS. The detective layer sits in a dedicated Security account: GuardDuty for threat detection with ML-based anomaly detection across CloudTrail, VPC Flow Logs, S3, and EKS; Security Hub aggregating compliance posture across CIS, FSBP, and NIST 800-53; and AWS Config recording every configuration change with 20 managed rules. CloudTrail runs as a single organisation-level trail, which is more cost-effective than per-account trails and automatically covers every new account."
 
 ### "Why separate accounts rather than one account with VPCs?"
 
-> "VPC isolation is network isolation — it doesn't prevent a compromised IAM identity from accessing a different VPC in the same account. Account isolation is permission boundary isolation: even with full admin in one account, you cannot access another account's resources without explicit cross-account trust. The blast radius of a breach is contained. It also enables separate billing, separate service limits, separate SCP scopes, and different compliance postures per environment — you can't accidentally run a prod workload with dev permissions."
+> "VPC isolation is network isolation - it doesn't prevent a compromised IAM identity from accessing a different VPC in the same account. Account isolation is permission boundary isolation: even with full admin in one account, you cannot access another account's resources without explicit cross-account trust. The blast radius of a breach is contained. It also enables separate billing, separate service limits, separate SCP scopes, and different compliance postures per environment — you can't accidentally run a prod workload with dev permissions."
 
 ### "How do you handle Terraform state security?"
 
-> "State files are stored in S3 with KMS encryption and versioning enabled, access is restricted by bucket policy to the deployment role, TLS is enforced by a deny-non-TLS bucket policy, and DynamoDB provides distributed locking. The S3 state bucket itself is bootstrapped by a separate script that runs before the first Terraform init — it can't be in Terraform because you'd need state to track the state bucket. OIDC authentication means no AWS access keys are stored in GitHub at all — the GitHub Actions OIDC token exchanges for a short-lived IAM role credential scoped only to the deployment permissions in `policies/iam/terraform-deployment-role.json`."
+> "State files are stored in S3 with KMS encryption and versioning enabled, access is restricted by bucket policy to the deployment role, TLS is enforced by a deny-non-TLS bucket policy, and DynamoDB provides distributed locking. The S3 state bucket itself is bootstrapped by a separate script that runs before the first Terraform init — it can't be in Terraform because you'd need state to track the state bucket. OIDC authentication means no AWS access keys are stored in GitHub at all - the GitHub Actions OIDC token exchanges for a short-lived IAM role credential scoped only to the deployment permissions in `policies/iam/terraform-deployment-role.json`."
 
 ### "What's the difference between GuardDuty and Security Hub?"
 
-> "GuardDuty is a threat detector — it uses ML to identify active threats like credential compromise, C2 communication, or data exfiltration from your CloudTrail and network logs. Security Hub is a compliance aggregator — it collects findings from GuardDuty, Config, Inspector, Macie, and third-party tools, normalises them to ASFF, and scores your environment against compliance frameworks like CIS and NIST. They're complementary: GuardDuty detects what's happening now; Security Hub tells you what configuration risks make you vulnerable."
+> "GuardDuty is a threat detector - it uses ML to identify active threats like credential compromise, C2 communication, or data exfiltration from your CloudTrail and network logs. Security Hub is a compliance aggregator - it collects findings from GuardDuty, Config, Inspector, Macie, and third-party tools, normalises them to ASFF, and scores your environment against compliance frameworks like CIS and NIST. They're complementary: GuardDuty detects what's happening now; Security Hub tells you what configuration risks make you vulnerable."
 
 ### "How do you approach the principle of least privilege?"
 
-> "In this Landing Zone I applied it at four levels: SCPs at the organisation level act as a ceiling, restricting what any account's IAM policies can grant. IAM Identity Center permission sets are scoped by role — CloudAdmins get AdministratorAccess with a 2-hour session, Developers get a scoped inline policy covering only their services, SecurityAuditors get ReadOnly and SecurityAudit. The Terraform deployment role uses a custom policy in `policies/iam/terraform-deployment-role.json` that grants only the specific actions needed by each module, plus a Deny condition for destructive actions on prod-tagged resources. Finally, KMS key policies explicitly enumerate which principals can use each key."
+> "In this Landing Zone I applied it at four levels: SCPs at the organisation level act as a ceiling, restricting what any account's IAM policies can grant. IAM Identity Center permission sets are scoped by role - CloudAdmins get AdministratorAccess with a 2-hour session, Developers get a scoped inline policy covering only their services, SecurityAuditors get ReadOnly and SecurityAudit. The Terraform deployment role uses a custom policy in `policies/iam/terraform-deployment-role.json` that grants only the specific actions needed by each module, plus a Deny condition for destructive actions on prod-tagged resources. Finally, KMS key policies explicitly enumerate which principals can use each key."
 
 ---
 
@@ -1123,52 +1136,12 @@ aws securityhub get-findings \
 
 ### Enterprise Cloud Platform Portfolio
 
-```mermaid
-flowchart TD
-    A["🏗️ aws-enterprise-landing-zone\n[YOU ARE HERE]"]
-    B["📦 terraform-enterprise-module-library"]
-    C["🔄 aws-devsecops-pipeline"]
-    D["🛡️ aws-cloud-security-operations-center"]
-    E["⚙️ aws-secure-eks-platform"]
-    F["🌐 multi-cloud-governance"]
-
-    A --> B
-    B --> C
-    C --> D
-    C --> E
-    D --> F
-    E --> F
-
-    style A fill:#FF9900,color:#000,stroke:#FF9900
-    style B fill:#232F3E,color:#fff,stroke:#FF9900
-    style C fill:#232F3E,color:#fff,stroke:#FF9900
-    style D fill:#232F3E,color:#fff,stroke:#FF9900
-    style E fill:#232F3E,color:#fff,stroke:#FF9900
-    style F fill:#232F3E,color:#fff,stroke:#FF9900
-```
-
-| Repository | Role | Relationship |
-|---|---|---|
-| **[aws-enterprise-landing-zone](https://github.com/e-mulenga/aws-enterprise-landing-zone-terraform)** | Foundation | **YOU ARE HERE** |
-| **[terraform-enterprise-module-library](https://github.com/e-mulenga/terraform-enterprise-module-library)** | Reusable modules | Consumes: account IDs, KMS keys, VPC outputs |
-| **[aws-devsecops-pipeline](https://github.com/e-mulenga/aws-devsecops-pipeline)** | CI/CD platform | Consumes: IAM Identity Center, account structure |
-| **[aws-cloud-security-operations-center](https://github.com/e-mulenga/aws-cloud-security-operations-center)** | SOC automation | Consumes: GuardDuty, Security Hub, CloudTrail |
-| **[aws-secure-eks-platform](https://github.com/e-mulenga/aws-secure-eks-platform)** | Container platform | Consumes: VPC, IAM, KMS from module library |
-| **[multi-cloud-governance](https://github.com/e-mulenga/multi-cloud-governance)** | Unified governance | Consumes: Security Hub findings from this Landing Zone |
-
 ### Dependency Map
 
 ```
 Dependencies (what this repo needs):    None — foundation layer
 
-Produces (outputs consumed downstream):
-  → organisation_id                     used by: terraform-enterprise-module-library
-  → security_account_id                 used by: aws-cloud-security-operations-center
-  → logging_account_id                  used by: aws-devsecops-pipeline
-  → kms_cloudtrail_key_arn              used by: terraform-enterprise-module-library
-  → guardduty_detector_id               used by: aws-cloud-security-operations-center
-  → cloudtrail_bucket_name              used by: aws-cloud-security-operations-center
-  → iam_identity_center.sso_instance_arn used by: aws-devsecops-pipeline, aws-secure-eks-platform
+Produces (outputs consumed downstream)
 ```
 
 ---
@@ -1194,6 +1167,20 @@ data.terraform_remote_state.landing_zone.outputs.interface_endpoint_security_gro
 
 Because private DNS allows only one endpoint per service per VPC, downstream repositories must consume these endpoints and never create their own. These outputs are additive, so `contract_schema_version` is unchanged.
 
+### FinOps, Sharing, Systems Manager and Service Catalog Outputs
+
+| Output | Description |
+|---|---|
+| `finops_spend_lock_policy_id` | Spend-lock SCP ID. `null` when off. |
+| `finops_guardrail_budget_names` | Budget names by OU. `{}` when off. |
+| `finops_skipped_guardrails` | OUs with no accounts yet, so no budget was created. Re-apply after vending accounts. |
+| `ram_share_arns` | RAM share ARNs by share name. `{}` when off. |
+| `ssm_session_document_name`, `ssm_session_log_group_name`, `ssm_instance_profile_name` | Session Manager document, log group and instance profile. `null` when off. |
+| `ssm_parameter_names` | Shared SSM parameter names. `[]` when off. |
+| `service_catalog_portfolio_id`, `service_catalog_product_ids`, `service_catalog_launch_role_name` | Portfolio, products and launch role. `null` / `{}` when off. |
+
+These outputs are additive, so `contract_schema_version` stays `"2"`.
+
 ### Security, Governance and Cost Outputs
 
 | Output | Description |
@@ -1218,10 +1205,10 @@ These outputs are additive, so `contract_schema_version` stays `"2"`.
 
 ## 👤 Author
 
-**Emmanuel Mulenga** — Multi-Cloud Engineer
+**Emmanuel Mulenga** - Multi-Cloud Engineer
 - 🌐 [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/emmanuel-mulenga)
 - 💻 [![GitHub Profile](https://img.shields.io/badge/GitHub-e--mulenga-181717?style=flat&logo=github)](https://github.com/e-mulenga)
 
 ---
 
-*AWS Enterprise Landing Zone — Enterprise Cloud Platform Portfolio | Position 1 of 6*
+*AWS Enterprise Landing Zone - Enterprise Cloud Platform Portfolio | Position 1*

@@ -13,6 +13,12 @@ variable "organization_name" {
   }
 }
 
+variable "is_organization_trail" {
+  description = "Organization trail. Requires the management or a delegated admin account; false for a single dev account."
+  type        = bool
+  default     = true
+}
+
 variable "aws_region" {
   type        = string
   description = "Primary AWS region for all resources."
@@ -112,13 +118,13 @@ variable "logging_account_id" {
 variable "enable_scp" {
   type        = bool
   description = "Attach the Service Control Policies. Free, but SCPs do not apply to the management account, so they only matter once member accounts exist."
-  default     = false
+  default     = true
 }
 
 variable "enable_identity_center" {
   type        = bool
   description = "Create IAM Identity Center groups and assignments (free). Needs member accounts."
-  default     = false
+  default     = true
 }
 
 variable "enable_ai_governance" {
@@ -174,8 +180,6 @@ variable "identity_center_custom_permission_sets" {
   }))
   default = {}
 }
-
-# ---- Security Services --------------------------------------
 
 # ---- CloudTrail / Logging / Storage / Monitoring ------------
 variable "cloudtrail_bucket_name" {
@@ -370,7 +374,7 @@ variable "enable_vpc_flow_logs_primary" {
 
 variable "enable_vpc_flow_logs_dr" {
   type        = bool
-  description = "Flow logs on the eu-west-1 VPC. Keep false — nothing runs there day to day."
+  description = "Flow logs on the eu-west-1 VPC. Keep false - nothing runs there day to day."
   default     = false
 }
 
@@ -400,6 +404,12 @@ variable "vpc_flow_logs_retention_days" {
   type        = number
   description = "CloudWatch Log group retention (only relevant when the destination includes cloudwatch)."
   default     = 14
+}
+
+variable "enable_interface_endpoints" {
+  type        = bool
+  description = "Whether to create VPC interface endpoints in af-south-1."
+  default     = false
 }
 
 # ---- Budget Alerting ----------------------------------------
@@ -465,6 +475,20 @@ variable "github_oidc_roles" {
     description          = optional(string, "GitHub Actions role")
     subjects             = list(string)
     policy_arns          = optional(list(string), [])
+    max_session_duration = optional(number, 3600)
+  }))
+  default = {}
+}
+
+variable "github_oidc_repositories" {
+  description = "One GitHub Actions role per repository (OWNER/REPO), trusted only for the listed branches, environments and, optionally, pull requests. Role ARNs appear in the github_oidc_role_arns output. inline_policy_json is an optional scoped IAM policy for the role."
+  type = map(object({
+    repository           = string
+    branches             = optional(list(string), ["main"])
+    environments         = optional(list(string), [])
+    allow_pull_requests  = optional(bool, false)
+    policy_arns          = optional(list(string), [])
+    inline_policy_json   = optional(string, "")
     max_session_duration = optional(number, 3600)
   }))
   default = {}
@@ -733,4 +757,166 @@ variable "allow_public_web_ingress" {
   description = "Open ports 80 and 443 to the internet on the default security group. Keep false in all environments."
   type        = bool
   default     = false
+}
+
+# ---- FinOps guardrails (free) ----------------------------------
+variable "enable_finops_guardrails" {
+  type        = bool
+  description = "Per-OU monthly budgets that attach a spend-lock SCP when exceeded, plus a per-account anomaly monitor (first two action-enabled budgets are free)."
+  default     = false
+}
+
+variable "finops_guardrails" {
+  description = "One guardrail per OU. ou_key is an OU key (security, infrastructure, audit, sandbox, workloads, development, production). action_threshold_percent is the share of the budget at which the spend lock is applied."
+  type = list(object({
+    ou_key                   = string
+    monthly_limit_usd        = number
+    action_threshold_percent = optional(number, 100)
+  }))
+  default = [
+    {
+      ou_key            = "sandbox"
+      monthly_limit_usd = 50
+    }
+  ]
+
+  validation {
+    condition = alltrue([
+      for g in var.finops_guardrails :
+      contains(["security", "infrastructure", "audit", "sandbox", "workloads", "development", "production"], g.ou_key)
+    ])
+    error_message = "ou_key must be one of: security, infrastructure, audit, sandbox, workloads, development, production."
+  }
+}
+
+variable "finops_budget_action_approval" {
+  type        = string
+  description = "AUTOMATIC attaches the spend lock as soon as the threshold is crossed; MANUAL waits for an approver."
+  default     = "AUTOMATIC"
+
+  validation {
+    condition     = contains(["AUTOMATIC", "MANUAL"], var.finops_budget_action_approval)
+    error_message = "finops_budget_action_approval must be AUTOMATIC or MANUAL."
+  }
+}
+
+variable "finops_denied_actions" {
+  type        = list(string)
+  description = "Actions the spend lock denies once an OU is over budget. Existing resources keep running."
+  default = [
+    "ec2:RunInstances",
+    "ec2:CreateNatGateway",
+    "rds:CreateDBInstance",
+    "rds:CreateDBCluster",
+    "redshift:CreateCluster",
+    "elasticache:CreateCacheCluster",
+    "elasticache:CreateReplicationGroup",
+    "es:CreateDomain",
+    "eks:CreateCluster",
+    "sagemaker:CreateNotebookInstance",
+    "sagemaker:CreateEndpoint",
+  ]
+}
+
+variable "finops_exempt_principal_arns" {
+  type        = list(string)
+  description = "Principals the spend lock never blocks, so an administrator can always recover an account."
+  default     = ["arn:aws:iam::*:role/OrganizationAccountAccessRole"]
+}
+
+# ---- Resource sharing with RAM (free) -------------------------
+variable "enable_resource_sharing" {
+  type        = bool
+  description = "Turn on AWS RAM sharing with the organisation and create the shares named below (RAM is free)."
+  default     = false
+}
+
+variable "ram_share_private_subnets_with_ous" {
+  type        = list(string)
+  description = "OU keys that receive the af-south-1 private subnets as a RAM share. Empty = subnets are not shared."
+  default     = []
+
+  validation {
+    condition     = alltrue([for k in var.ram_share_private_subnets_with_ous : contains(["security", "infrastructure", "audit", "sandbox", "workloads", "development", "production"], k)])
+    error_message = "ram_share_private_subnets_with_ous holds OU keys: security, infrastructure, audit, sandbox, workloads, development, production."
+  }
+}
+
+variable "ram_share_dns_firewall_with_ous" {
+  type        = list(string)
+  description = "OU keys that receive the DNS Firewall rule group as a RAM share. Needs dns_blocked_domains so the rule group exists."
+  default     = []
+
+  validation {
+    condition     = alltrue([for k in var.ram_share_dns_firewall_with_ous : contains(["security", "infrastructure", "audit", "sandbox", "workloads", "development", "production"], k)])
+    error_message = "ram_share_dns_firewall_with_ous holds OU keys: security, infrastructure, audit, sandbox, workloads, development, production."
+  }
+}
+
+variable "ram_extra_shares" {
+  description = "Further shares by name, for example a Transit Gateway or Route 53 Resolver rule. resource_arns must be in af-south-1; ou_keys are OU keys."
+  type = map(object({
+    resource_arns = list(string)
+    ou_keys       = list(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue(flatten([for s in values(var.ram_extra_shares) : [for k in s.ou_keys : contains(["security", "infrastructure", "audit", "sandbox", "workloads", "development", "production"], k)]]))
+    error_message = "ram_extra_shares ou_keys must be OU keys: security, infrastructure, audit, sandbox, workloads, development, production."
+  }
+}
+
+# ---- Systems Manager baseline (free) ---------------------------
+variable "enable_ssm_baseline" {
+  type        = bool
+  description = "Session Manager preferences (logged, time-limited, no bastion), an instance profile and Parameter Store configuration values (Standard tier is free)."
+  default     = false
+}
+
+variable "ssm_session_idle_timeout_minutes" {
+  type        = number
+  description = "Minutes of inactivity before Session Manager ends a session."
+  default     = 20
+
+  validation {
+    condition     = var.ssm_session_idle_timeout_minutes >= 1 && var.ssm_session_idle_timeout_minutes <= 60
+    error_message = "ssm_session_idle_timeout_minutes must be between 1 and 60."
+  }
+}
+
+variable "ssm_default_host_management" {
+  type        = bool
+  description = "Default Host Management Configuration: every IMDSv2 instance in the account and Region registers with Systems Manager without an instance profile."
+  default     = false
+}
+
+variable "ssm_extra_parameters" {
+  type        = map(string)
+  description = "Extra non-secret values published under /<organisation>/<environment>/, keyed by relative path (for example app/support-email). Secrets belong in Secrets Manager."
+  default     = {}
+}
+
+# ---- Service Catalog (free) -----------------------------------
+variable "enable_service_catalog" {
+  type        = bool
+  description = "Portfolio of pre-approved products (private S3 bucket, encrypted SQS queue). Service Catalog is free; you pay for what a product creates."
+  default     = false
+}
+
+variable "service_catalog_share_with_ous" {
+  type        = list(string)
+  description = "OU keys the portfolio is shared with. Accounts vended into these OUs see it automatically. Empty = portfolio stays in this account."
+  default     = []
+
+  validation {
+    condition     = alltrue([for k in var.service_catalog_share_with_ous : contains(["security", "infrastructure", "audit", "sandbox", "workloads", "development", "production"], k)])
+    error_message = "service_catalog_share_with_ous holds OU keys: security, infrastructure, audit, sandbox, workloads, development, production."
+  }
+}
+
+variable "service_catalog_principal_role_patterns" {
+  type        = list(string)
+  description = "IAM role patterns allowed to launch products. The default matches the Identity Center DeveloperAccess roles in any account and path."
+  default     = ["arn:aws:iam:::role/aws-reserved/sso.amazonaws.com*/AWSReservedSSO_DeveloperAccess_*"]
 }

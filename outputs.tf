@@ -49,6 +49,11 @@ output "production_account_id" {
   value       = module.accounts.production_account_id
 }
 
+output "additional_account_ids" {
+  description = "IDs of the accounts vended through additional_accounts, by name."
+  value       = module.accounts.additional_account_ids
+}
+
 # ---------- Route 53 / certificates --------------------------
 output "route53_zone_id" {
   description = "Existing hosted zone ID. null if route53_domain_name is not set."
@@ -204,6 +209,16 @@ output "vpc_flow_logs" {
   }
 }
 
+output "dns_query_log_group_name" {
+  description = "Log group with Route 53 Resolver query logs for the af-south-1 VPC, or null when off."
+  value       = try(module.dns_security_af_south_1[0].query_log_group_name, null)
+}
+
+output "dns_firewall_rule_group_id" {
+  description = "Route 53 DNS Firewall rule group for the af-south-1 VPC, or null when no domains are blocked."
+  value       = try(module.dns_security_af_south_1[0].firewall_rule_group_id, null)
+}
+
 # ---------- Interface VPC Endpoints (PrivateLink) --------------
 # Primary Region (af-south-1). Null / empty when
 # enable_interface_endpoints_primary = false. Downstream repositories reference
@@ -312,7 +327,17 @@ output "backup_key_arn" {
   sensitive   = true
 }
 
-# ----------Security / Logging / Buckets -------------
+output "kms_dr_replica_key_arns" {
+  description = "eu-west-1 replicas of the shared keys by purpose. Empty unless dr_kms_replicas_enabled = true with customer managed keys."
+  value       = module.kms.dr_replica_key_arns
+}
+
+output "backup_dr_key_arn" {
+  description = "eu-west-1 replica of shared-backup-key, or null."
+  value       = module.kms.backup_dr_key_arn
+}
+
+# --- Security / Logging / Buckets / Compliance --------
 
 output "log_buckets" {
   description = "Name, ARN, region and source (created/existing) of every log bucket."
@@ -364,10 +389,50 @@ output "config_recorder_name" {
   value       = one(module.config[*].recorder_name)
 }
 
+output "cost_report_bucket_name" {
+  description = "Bucket (us-east-1) holding the Cost and Usage Report, or null when it is off."
+  value       = try(module.cost_reporting[0].cur_bucket_name, null)
+}
+
+output "config_conformance_pack_name" {
+  description = "Name of the baseline Config conformance pack, or null when it is off."
+  value       = try(module.config_compliance[0].conformance_pack_name, null)
+}
+
+output "config_aggregator_name" {
+  description = "Name of the organisation Config aggregator, or null when it is off."
+  value       = try(module.config_compliance[0].aggregator_name, null)
+}
+
+output "access_analyzer_arn" {
+  description = "ARN of the IAM Access Analyzer, or null when it is off."
+  value       = try(module.access_analyzer[0].analyzer_arn, null)
+}
+
+output "inspector_enabled_resource_types" {
+  description = "Resource types Amazon Inspector scans, or an empty list when it is off."
+  value       = try(module.inspector[0].enabled_resource_types, [])
+}
+
+output "macie_enabled" {
+  description = "true when Amazon Macie is enabled in this account."
+  value       = length(module.macie) > 0
+}
+
+output "tag_policy_id" {
+  description = "ID of the organisation tag policy, or null when it is off."
+  value       = try(module.tag_policies[0].tag_policy_id, null)
+}
+
 # ---------- Monitoring --------------
 output "landing_zone_dashboard_name" {
   description = "CloudWatch dashboard name."
   value       = try(module.monitoring[0].dashboard_name, null)
+}
+
+output "observability_sink_arn" {
+  description = "CloudWatch cross-account observability sink. Member accounts link to it with aws_oam_link. null when off."
+  value       = try(module.observability[0].sink_arn, null)
 }
 
 output "monitoring_dashboard_name" {
@@ -401,7 +466,88 @@ output "security_hub_account_id" {
   value       = var.securityhub_enabled ? data.aws_caller_identity.current.account_id : null
 }
 
+# ------- SCPs Outputs ----------------------------------------
+
+output "ou_scp_policy_ids" {
+  description = "IDs of the per-OU service control policies, by policy name."
+  value       = try(module.scp[0].ou_policy_ids, {})
+}
+
+output "scp_baseline_guardrails_policy_id" {
+  description = "ID of the consolidated BaselineGuardrails SCP."
+  value       = try(module.scp[0].baseline_guardrails_policy_id, null)
+}
+
+output "scp_region_restriction_policy_id" {
+  description = "ID of the RegionRestriction SCP."
+  value       = try(module.scp[0].region_restriction_policy_id, null)
+}
+
+# ------- FinOps Outputs ----------------------------------------
+
+output "finops_spend_lock_policy_id" {
+  description = "SCP that budget actions attach to an OU over budget, or null when finops guardrails are off."
+  value       = try(module.finops_guardrails[0].spend_lock_policy_id, null)
+}
+
+output "finops_guardrail_budget_names" {
+  description = "Guardrail budget names by guardrail key. Empty when off."
+  value       = try(module.finops_guardrails[0].budget_names, {})
+}
+
+output "finops_skipped_guardrails" {
+  description = "Guardrails whose OU has no account yet, so no budget exists. Apply again after vending accounts."
+  value       = try(module.finops_guardrails[0].skipped_guardrails, [])
+}
+
+# ---------- RAM Output ---------------------------------------
+
+output "ram_share_arns" {
+  description = "RAM resource share ARNs by share name. Empty when off or nothing is shared."
+  value       = try(module.resource_sharing[0].share_arns, {})
+}
+
+# ---------- SSM Outputs --------------------------------------
+
+output "ssm_session_document_name" {
+  description = "Session Manager preferences document, or null when the SSM baseline is off."
+  value       = try(module.ssm_baseline[0].session_document_name, null)
+}
+
+output "ssm_session_log_group_name" {
+  description = "Log group that receives Session Manager sessions, or null when off."
+  value       = try(module.ssm_baseline[0].session_log_group_name, null)
+}
+
+output "ssm_instance_profile_name" {
+  description = "Instance profile that makes EC2 instances Systems Manager managed nodes, or null when off."
+  value       = try(module.ssm_baseline[0].instance_profile_name, null)
+}
+
+output "ssm_parameter_names" {
+  description = "Parameter Store names published for workloads, or an empty list when off."
+  value       = try(module.ssm_baseline[0].parameter_names, [])
+}
+
+# ---------- Service Catlog Outputs ---------------------------
+
+output "service_catalog_portfolio_id" {
+  description = "Service Catalog portfolio ID, or null when off."
+  value       = try(module.service_catalog[0].portfolio_id, null)
+}
+
+output "service_catalog_product_ids" {
+  description = "Service Catalog product IDs by product key. Empty when off."
+  value       = try(module.service_catalog[0].product_ids, {})
+}
+
+output "service_catalog_launch_role_name" {
+  description = "Launch role name. Shared accounts need a role with this name before they can launch products. null when off."
+  value       = try(module.service_catalog[0].launch_role_name, null)
+}
+
 # ---------- AI governance ------------------------------------
+
 output "bedrock_guardrails_enabled" {
   value = try(module.ai_governance[0].bedrock_guardrails_enabled, false)
 }
@@ -422,80 +568,24 @@ output "ai_audit_bucket_name" {
   value = try(module.ai_governance[0].ai_audit_bucket_name, null)
 }
 
-output "access_analyzer_arn" {
-  description = "ARN of the IAM Access Analyzer, or null when it is off."
-  value       = try(module.access_analyzer[0].analyzer_arn, null)
-}
-
-output "inspector_enabled_resource_types" {
-  description = "Resource types Amazon Inspector scans, or an empty list when it is off."
-  value       = try(module.inspector[0].enabled_resource_types, [])
-}
-
-output "macie_enabled" {
-  description = "true when Amazon Macie is enabled in this account."
-  value       = length(module.macie) > 0
-}
-
-output "config_conformance_pack_name" {
-  description = "Name of the baseline Config conformance pack, or null when it is off."
-  value       = try(module.config_compliance[0].conformance_pack_name, null)
-}
-
-output "config_aggregator_name" {
-  description = "Name of the organisation Config aggregator, or null when it is off."
-  value       = try(module.config_compliance[0].aggregator_name, null)
-}
-
-output "tag_policy_id" {
-  description = "ID of the organisation tag policy, or null when it is off."
-  value       = try(module.tag_policies[0].tag_policy_id, null)
-}
-
-output "ou_scp_policy_ids" {
-  description = "IDs of the per-OU service control policies, by policy name."
-  value       = try(module.scp[0].ou_policy_ids, {})
-}
+# ---------- Identity Center ------------------------------
 
 output "identity_center_permission_set_arns" {
   description = "IAM Identity Center permission set ARNs by name, or an empty map when Identity Center is off."
   value       = try(module.iam_identity_center[0].permission_set_arns, {})
 }
 
-output "additional_account_ids" {
-  description = "IDs of the accounts vended through additional_accounts, by name."
-  value       = module.accounts.additional_account_ids
+output "identity_center_instance_arn" {
+  description = "ARN of the IAM Identity Center instance."
+  value       = var.enable_identity_center ? try(module.iam_identity_center[0].sso_instance_arn, null) : null
 }
 
-output "cost_report_bucket_name" {
-  description = "Bucket (us-east-1) holding the Cost and Usage Report, or null when it is off."
-  value       = try(module.cost_reporting[0].cur_bucket_name, null)
+output "identity_center_store_id" {
+  description = "Identity Store ID of the IAM Identity Center instance."
+  value       = var.enable_identity_center ? try(module.iam_identity_center[0].identity_store_id, null) : null
 }
 
-output "dns_query_log_group_name" {
-  description = "Log group with Route 53 Resolver query logs for the af-south-1 VPC, or null when off."
-  value       = try(module.dns_security_af_south_1[0].query_log_group_name, null)
-}
-
-output "dns_firewall_rule_group_id" {
-  description = "Route 53 DNS Firewall rule group for the af-south-1 VPC, or null when no domains are blocked."
-  value       = try(module.dns_security_af_south_1[0].firewall_rule_group_id, null)
-}
-
-output "observability_sink_arn" {
-  description = "CloudWatch cross-account observability sink. Member accounts link to it with aws_oam_link. null when off."
-  value       = try(module.observability[0].sink_arn, null)
-}
-
-output "kms_dr_replica_key_arns" {
-  description = "eu-west-1 replicas of the shared keys by purpose. Empty unless dr_kms_replicas_enabled = true with customer managed keys."
-  value       = module.kms.dr_replica_key_arns
-}
-
-output "backup_dr_key_arn" {
-  description = "eu-west-1 replica of shared-backup-key, or null."
-  value       = module.kms.backup_dr_key_arn
-}
+# ---------- Landing Zone ----------------------------------
 
 output "contract_schema_version" {
   description = "Version of the output contract. Changes only on breaking renames."

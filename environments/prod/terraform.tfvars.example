@@ -65,5 +65,5 @@ monthly_budget_usd = 20
 budget_alert_email = "cloudteam@example.com"
 alert_email        = "cloudteam@example.com"
 
-# Existing public hosted zone (leave "" to skip DNS/ACM).
-route53_domain_name = ""
+# GitHub Actions roles live once in environments/common.tfvars (github_oidc_repositories).
+# Add or remove a repository there; the ARNs appear in the github_oidc_role_arns output.

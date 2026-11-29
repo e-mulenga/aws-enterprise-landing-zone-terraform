@@ -1,0 +1,61 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: SQS queue with server-side encryption and a dead-letter queue.
+
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [dev, test, prod]
+    Description: Environment the queue belongs to.
+  Suffix:
+    Type: String
+    AllowedPattern: "^[a-z0-9-]{3,40}$"
+    ConstraintDescription: 3 to 40 lower-case letters, digits or hyphens.
+    Description: Short name that makes the queue name unique.
+  Owner:
+    Type: String
+    MinLength: 1
+    Description: Team or person that owns the queue.
+  RetentionSeconds:
+    Type: Number
+    Default: 345600
+    MinValue: 60
+    MaxValue: 1209600
+    Description: Seconds a message is kept (default 4 days, maximum 14 days).
+
+Resources:
+  DeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "sc-${Environment}-${Suffix}-dlq"
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: ProvisionedBy
+          Value: service-catalog
+
+  Queue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "sc-${Environment}-${Suffix}"
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: !Ref RetentionSeconds
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetterQueue.Arn
+        maxReceiveCount: 5
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Owner
+          Value: !Ref Owner
+        - Key: ProvisionedBy
+          Value: service-catalog
+
+Outputs:
+  QueueUrl:
+    Value: !Ref Queue
+  QueueArn:
+    Value: !GetAtt Queue.Arn

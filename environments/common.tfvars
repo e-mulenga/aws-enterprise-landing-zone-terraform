@@ -14,10 +14,15 @@ key_rotation_enabled    = true
 dr_kms_replicas_enabled = false # USD 1 per replica per month; only with customer managed keys
 
 # ---- Governance ----
-enable_scp             = true
-enable_identity_center = true
-enable_ai_governance   = true
-create_member_accounts = true
+enable_scp               = true
+ou_scps                  = {}
+enable_identity_center   = true
+enable_ai_governance     = true
+create_member_accounts   = true
+enable_finops_guardrails = true
+enable_resource_sharing  = true
+enable_ssm_baseline      = true
+enable_service_catalog   = true
 
 # ---- Detective controls (existing org-level services are adopted, not recreated) ----
 enable_cloudtrail              = true
@@ -71,8 +76,71 @@ enable_monitoring             = true
 enable_security_alarms        = true
 enable_cost_anomaly_detection = true
 
+# ----- Storage ----
+s3_versioning_enabled = true
+
 # ---- Other ----
 create_acm_certificates = true
 enable_ecr              = true
 ecr_keep_last_images    = 10
 github_oidc_mode        = "create"
+route53_domain_name     = ""
+
+# ---- GitHub Actions roles (one per portfolio repository) ----
+# Each entry creates one IAM role trusted only for that repository's listed branches and GitHub
+# environments. The ARNs are exported in the github_oidc_role_arns output, keyed by the name below.
+# Role name: <organization_name>-<environment>-gha-<key>
+github_oidc_repositories = {
+  platform = {
+    repository   = "github-profile-name/github-portfolio" # replace with your github details for role creation
+    branches     = ["main"]
+    environments = ["dev", "test", "prod"]
+    # Scoped CI and deploy permissions. Tighten the resources with the pipeline_permission_targets
+    # output of the platform repository once its services exist.
+    inline_policy_json = <<-POLICY
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "EcrLogin",
+              "Effect": "Allow",
+              "Action": "ecr:GetAuthorizationToken",
+              "Resource": "*"
+            },
+            {
+              "Sid": "EcrPush",
+              "Effect": "Allow",
+              "Action": [
+                "ecr:BatchCheckLayerAvailability",
+                "ecr:CompleteLayerUpload",
+                "ecr:InitiateLayerUpload",
+                "ecr:PutImage",
+                "ecr:UploadLayerPart",
+                "ecr:BatchGetImage",
+                "ecr:GetDownloadUrlForLayer"
+              ],
+              "Resource": "arn:aws:ecr:*:*:repository/*"
+            },
+            {
+              "Sid": "EcsDeploy",
+              "Effect": "Allow",
+              "Action": [
+                "ecs:RegisterTaskDefinition",
+                "ecs:DescribeTaskDefinition",
+                "ecs:DescribeServices",
+                "ecs:UpdateService"
+              ],
+              "Resource": "*"
+            },
+            {
+              "Sid": "PassTaskRolesToEcsOnly",
+              "Effect": "Allow",
+              "Action": "iam:PassRole",
+              "Resource": "arn:aws:iam::*:role/*",
+              "Condition": { "StringEquals": { "iam:PassedToService": "ecs-tasks.amazonaws.com" } }
+            }
+          ]
+        }
+      POLICY
+  }
+}

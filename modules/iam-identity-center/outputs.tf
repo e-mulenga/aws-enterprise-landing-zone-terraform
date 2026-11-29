@@ -30,3 +30,13 @@ output "permission_set_arns" {
     { for k, p in aws_ssoadmin_permission_set.custom : k => p.arn }
   )
 }
+
+output "sso_instance_arn" {
+  description = "ARN of the AWS IAM Identity Center instance."
+  value       = try(local.sso_instance_arn, null)
+}
+
+output "identity_store_id" {
+  description = "Identity Store ID associated with AWS IAM Identity Center."
+  value       = try(local.identity_store_id, null)
+}
