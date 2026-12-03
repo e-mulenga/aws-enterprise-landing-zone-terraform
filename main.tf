@@ -184,7 +184,7 @@ module "iam_identity_center" {
 
   environment            = var.environment
   organization_name      = var.organization_name
-  admin_group_name       = var.identity_center_admin_group
+  admin_group_name       = var.admin_group_name
   accounts               = module.accounts[0].account_map
   custom_permission_sets = var.identity_center_custom_permission_sets
 

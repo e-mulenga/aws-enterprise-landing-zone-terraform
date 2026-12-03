@@ -1,14 +1,21 @@
 variable "environment" {
-  type = string
+  type        = string
+  description = "Deployment environment: dev | test | prod."
+
+  validation {
+    condition     = contains(["dev", "test", "prod"], var.environment)
+    error_message = "environment must be one of: dev, test, prod."
+  }
 }
 
 variable "organization_name" {
-  type = string
-}
+  type        = string
+  description = "Organization name used as a resource name prefix (used in resource naming)."
 
-variable "admin_group_name" {
-  type    = string
-  default = "CloudAdmins"
+  validation {
+    condition     = can(regex("^[a-z0-9-]{3,30}$", var.organization_name))
+    error_message = "organization_name must be 3-30 lowercase alphanumeric characters or hyphens."
+  }
 }
 
 variable "accounts" {
@@ -32,6 +39,12 @@ variable "custom_permission_sets" {
     tags             = optional(map(string), {})
   }))
   default = {}
+}
+
+variable "admin_group_name" {
+  description = "Name of the IAM Identity Center administrator group."
+  type        = string
+  default     = "Administrators"
 }
 
 variable "entra_group_assignments" {

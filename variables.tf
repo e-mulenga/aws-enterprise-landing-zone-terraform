@@ -163,10 +163,10 @@ variable "allowed_regions" {
 }
 
 # ---- IAM Identity Center ------------------------------------
-variable "identity_center_admin_group" {
+variable "admin_group_name" {
   type        = string
   description = "Name of the IAM Identity Center group for cloud administrators."
-  default     = "CloudAdmins"
+  default     = "Administrators"
 }
 
 variable "identity_center_custom_permission_sets" {
