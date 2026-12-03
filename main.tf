@@ -188,6 +188,13 @@ module "iam_identity_center" {
   accounts               = module.accounts[0].account_map
   custom_permission_sets = var.identity_center_custom_permission_sets
 
+  # Microsoft Entra ID federation
+  entra_group_assignments       = var.entra_group_assignments
+  enable_iam_saml_fallback      = var.enable_iam_saml_fallback
+  saml_metadata_document        = var.enable_iam_saml_fallback ? file(var.entra_saml_metadata_path) : ""
+  saml_fallback_session_seconds = var.saml_fallback_session_seconds
+  approved_regions              = var.allowed_regions
+
   depends_on = [module.accounts]
 }
 

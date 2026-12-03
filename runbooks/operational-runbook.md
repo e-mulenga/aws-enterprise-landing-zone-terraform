@@ -325,6 +325,24 @@ aws cloudtrail lookup-events \
   --region af-south-1
 ```
 
+### 5.3 Entra ID Groups and Assignments
+
+```bash
+# 1. Confirm SCIM has synchronised the group before applying (the Terraform lookup fails if it is missing)
+aws identitystore list-groups \
+  --identity-store-id "${IDENTITY_STORE_ID}" \
+  --filters '[{"AttributePath":"DisplayName","AttributeValue":"aws-developers"}]' \
+  --query 'Groups[0].GroupId' --output text
+
+# 2. Add or change the entry in entra_group_assignments (environments/common.tfvars), then apply
+terraform plan  -var-file="environments/common.tfvars" -var-file="environments/dev/terraform.tfvars"
+terraform apply -var-file="environments/common.tfvars" -var-file="environments/dev/terraform.tfvars"
+```
+
+- Group not found: wait for the next SCIM sync cycle in Entra (provisioning logs) and check the display name matches exactly.
+- Access removed from a group member: remove the user from the Entra group; SCIM removes the membership. Do not delete the assignment for a single user.
+- Fallback roles (`enable_iam_saml_fallback`): after apply, copy `iam_saml_fallback_entra_role_values` into the Entra app roles.
+
 ---
 
 ## Section 6: Monitoring & Alerts Operations

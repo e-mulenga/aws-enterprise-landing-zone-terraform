@@ -105,6 +105,7 @@ Organisations migrating to or growing on AWS frequently encounter:
 - AWS Config with 20 managed rules
 - KMS CMKs for CloudTrail, Config, GuardDuty, and Backup
 - IAM Identity Center with 4 permission sets
+- Microsoft Entra ID federation: SCIM-synchronised groups assigned to permission sets, plus an optional boundary-capped IAM SAML fallback
 - AWS Backup with vault lock and cold storage lifecycle
 - 9 CloudWatch metric filter alarms + security dashboard
 - AWS Budgets with 80% and 100% threshold alerts
@@ -277,6 +278,7 @@ flowchart TD
 |---|---|---|
 | AWS Organizations | Multi-account management, OU hierarchy, SCP enforcement | Management |
 | IAM Identity Center | Federated SSO, permission sets, account assignments | Management |
+| Microsoft Entra ID federation | Assign SCIM-synchronised Entra groups to permission sets; optional IAM SAML fallback roles | Management |
 | AWS CloudTrail | Organisation-wide API audit log with Insights | Management → Logging |
 | AWS Config | Configuration recording and compliance evaluation | All accounts |
 | Amazon GuardDuty | Threat detection with S3, K8s, malware protection | Security |
@@ -323,6 +325,8 @@ flowchart TD
 **Problem it solves:** Without centralised SSO, engineers need individual IAM users in every account, creating an unmanageable credential sprawl and offboarding risk.
 
 **Alternatives considered:** Individual IAM users per account, AWS SSO (legacy), third-party PAM tools. IAM Identity Center is the AWS-native successor with full Organizations integration.
+
+**Microsoft Entra ID federation:** Entra users and groups reach the identity store through SCIM (configured in Entra and Identity Center, not in Terraform). The `iam-identity-center` module looks the groups up by display name and assigns them to permission sets through `entra_group_assignments` in `environments/common.tfvars`. Each assignment names the permission set and the Landing Zone account keys (`security`, `logging`, `shared_services`, `development`, `production`). Administrator access belongs to a group managed by Entra PIM for Groups. Set `enable_iam_saml_fallback = true` only for accounts that do not use Identity Center: it creates an IAM SAML provider from the metadata file at `entra_saml_metadata_path` (git-ignored) and three roles (`readonly`, `devops`, `securityauditor`) capped by a permission boundary that blocks IAM escalation, audit tampering and calls outside `allowed_regions`. The management account is not in the account map, so assignments there stay manual. The groups must exist before the assignment is applied, so leave `entra_group_assignments` empty until the first SCIM sync has run.
 
 **Well-Architected alignment:**
 - Security: Short-lived credentials, MFA enforced, least-privilege permission sets
@@ -492,7 +496,7 @@ aws-enterprise-landing-zone-terraform/
 │   ├── guardduty/                 # Threat detection, anomaly detection, malware detection and security alerting
 │   ├── security-hub/              # Security posture management, compliance standards and centralized findings aggregation
 │   ├── scp/                       # Preventive governance controls using Service Control Policies (SCPs)
-│   ├── iam-identity-center/       # Workforce identity management, permission sets, group access and account assignments
+│   ├── iam-identity-center/       # Workforce identity management, permission sets, group access, account assignments, Entra ID group assignments and optional IAM SAML fallback
 │   ├── dns/                       # Route53 hosted zones, DNS governance and ACM certificate management
 │   ├── backup/                    # Backup governance, recovery vaults, retention policies and disaster recovery protection
 │   ├── access-analyzer/           # IAM Access Analyzer for external access findings
@@ -1192,6 +1196,9 @@ These outputs are additive, so `contract_schema_version` stays `"2"`.
 | `tag_policy_id` | Organisation tag policy ID. `null` when off. |
 | `ou_scp_policy_ids` | Per-OU SCP IDs by policy name. |
 | `identity_center_permission_set_arns` | Permission set ARNs by name. `{}` when Identity Center is off. |
+| `identity_center_entra_group_assignments` | Entra group, permission set and account key for each assignment. `{}` when none are defined. |
+| `iam_saml_fallback_role_arns` | Fallback role ARNs by persona. `{}` when the fallback is off. |
+| `iam_saml_fallback_entra_role_values` | `ProviderARN,RoleARN` values for the Entra app roles, by persona. `{}` when the fallback is off. |
 | `github_oidc_role_arns` | Now also contains the per-repository roles created from `github_oidc_repositories`. |
 | `additional_account_ids` | Accounts vended through `additional_accounts`, by name. |
 | `cost_report_bucket_name` | Cost and Usage Report bucket (us-east-1). `null` when off. |

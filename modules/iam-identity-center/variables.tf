@@ -33,3 +33,54 @@ variable "custom_permission_sets" {
   }))
   default = {}
 }
+
+variable "entra_group_assignments" {
+  description = <<-EOT
+    Entra groups (synchronised to Identity Center by SCIM) assigned to permission sets.
+    Key: free-form assignment name.
+    group_display_name: the group's display name in Identity Center (same as in Entra).
+    permission_set: AdministratorAccess, ReadOnlyAccess, DeveloperAccess, SecurityAuditorAccess or a custom permission set name.
+    account_keys: keys of the Landing Zone account map (security, logging, shared_services, development, production); at least one.
+  EOT
+  type = map(object({
+    group_display_name = string
+    permission_set     = string
+    account_keys       = list(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for a in values(var.entra_group_assignments) : length(a.group_display_name) > 0 && length(a.account_keys) > 0])
+    error_message = "Every assignment needs a group_display_name and at least one account key."
+  }
+}
+
+variable "enable_iam_saml_fallback" {
+  description = "Create the legacy IAM SAML provider and boundary-capped roles for Entra. Off by default."
+  type        = bool
+  default     = false
+}
+
+variable "saml_metadata_document" {
+  description = "Contents of the Entra Federation Metadata XML. Used only when the fallback is on."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "saml_fallback_session_seconds" {
+  description = "Maximum session duration of the fallback roles."
+  type        = number
+  default     = 3600
+
+  validation {
+    condition     = var.saml_fallback_session_seconds >= 3600 && var.saml_fallback_session_seconds <= 43200
+    error_message = "IAM requires a maximum session between 3600 and 43200 seconds."
+  }
+}
+
+variable "approved_regions" {
+  description = "Regions the fallback roles may call. Calls elsewhere are denied by the permission boundary."
+  type        = list(string)
+  default     = ["af-south-1", "eu-west-1", "us-east-1"]
+}

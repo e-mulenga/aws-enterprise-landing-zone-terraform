@@ -53,3 +53,6 @@ venv/
 # ----- Crash / debug logs ----------------------------------
 crash.log
 crash.*.log
+
+# ----- Entra SAML metadata (fallback only) ------------------
+federation_metadata.xml

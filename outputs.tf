@@ -575,6 +575,21 @@ output "identity_center_permission_set_arns" {
   value       = try(module.iam_identity_center[0].permission_set_arns, {})
 }
 
+output "identity_center_entra_group_assignments" {
+  description = "Entra group assignments by name/account key. {} when none are defined."
+  value       = try(module.iam_identity_center[0].entra_group_assignments, {})
+}
+
+output "iam_saml_fallback_role_arns" {
+  description = "Entra fallback IAM role ARNs by persona (readonly, devops, securityauditor). {} when the fallback is off."
+  value       = try(module.iam_identity_center[0].saml_fallback_role_arns, {})
+}
+
+output "iam_saml_fallback_entra_role_values" {
+  description = "Values for the Entra app roles (ProviderARN,RoleARN) by persona. {} when the fallback is off."
+  value       = try(module.iam_identity_center[0].saml_fallback_entra_role_values, {})
+}
+
 output "identity_center_instance_arn" {
   description = "ARN of the IAM Identity Center instance."
   value       = var.enable_identity_center ? try(module.iam_identity_center[0].sso_instance_arn, null) : null

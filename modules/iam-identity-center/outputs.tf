@@ -36,3 +36,24 @@ output "identity_store_id" {
   description = "Identity Store ID associated with AWS IAM Identity Center."
   value       = try(local.identity_store_id, null)
 }
+
+output "entra_group_assignments" {
+  description = "Entra group assignments created here: group display name, permission set and account key by assignment."
+  value = {
+    for k, v in local.entra_assignment_targets : k => {
+      group          = var.entra_group_assignments[v.group_name].group_display_name
+      permission_set = v.permission_set
+      account        = v.account_key
+    }
+  }
+}
+
+output "saml_fallback_role_arns" {
+  description = "Fallback IAM roles by persona. Empty when the fallback is off."
+  value       = { for k, r in aws_iam_role.fallback_persona : k => r.arn }
+}
+
+output "saml_fallback_entra_role_values" {
+  description = "Values for the Entra app roles (ProviderARN,RoleARN) by persona. Empty when the fallback is off."
+  value       = { for k, r in aws_iam_role.fallback_persona : k => "${aws_iam_saml_provider.entra[0].arn},${r.arn}" }
+}

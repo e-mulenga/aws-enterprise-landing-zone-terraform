@@ -181,6 +181,40 @@ variable "identity_center_custom_permission_sets" {
   default = {}
 }
 
+# ---- Microsoft Entra ID federation --------------------------
+variable "entra_group_assignments" {
+  description = "Entra groups (synchronised to Identity Center by SCIM) assigned to permission sets in the listed account keys. group_display_name is the group's name in Identity Center. permission_set is AdministratorAccess, ReadOnlyAccess, DeveloperAccess, SecurityAuditorAccess or a custom permission set. account_keys are keys of the Landing Zone account map: security, logging, shared_services, development, production. The groups must already exist (SCIM sync) before the apply."
+  type = map(object({
+    group_display_name = string
+    permission_set     = string
+    account_keys       = list(string)
+  }))
+  default = {}
+}
+
+variable "enable_iam_saml_fallback" {
+  description = "Create the legacy IAM SAML provider and boundary-capped roles for Entra, for accounts where Identity Center is not used. Off by default. Needs entra_saml_metadata_path."
+  type        = bool
+  default     = false
+}
+
+variable "entra_saml_metadata_path" {
+  description = "Path to the Entra Federation Metadata XML (git-ignored). Read only when enable_iam_saml_fallback = true."
+  type        = string
+  default     = "./federation_metadata.xml"
+}
+
+variable "saml_fallback_session_seconds" {
+  description = "Maximum session duration of the fallback roles, 3600 to 43200."
+  type        = number
+  default     = 3600
+
+  validation {
+    condition     = var.saml_fallback_session_seconds >= 3600 && var.saml_fallback_session_seconds <= 43200
+    error_message = "saml_fallback_session_seconds must be between 3600 and 43200."
+  }
+}
+
 # ---- CloudTrail / Logging / Storage / Monitoring ------------
 variable "cloudtrail_bucket_name" {
   type        = string

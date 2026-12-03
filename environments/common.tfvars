@@ -144,3 +144,32 @@ github_oidc_repositories = {
       POLICY
   }
 }
+
+# ---- Microsoft Entra ID federation (Identity Center, groups synchronised by SCIM) ----
+# Uncomment after the Entra groups have synchronised into Identity Center (the lookup fails if a group
+# does not exist yet). account_keys: security, logging, shared_services, development, production.
+# Administrator access goes to a group managed by Entra PIM for Groups.
+# entra_group_assignments = {
+#   readonly = {
+#     group_display_name = "aws-readonly"
+#     permission_set     = "ReadOnlyAccess"
+#     account_keys       = ["security", "logging", "shared_services", "development", "production"]
+#   }
+#   developers = {
+#     group_display_name = "aws-developers"
+#     permission_set     = "DeveloperAccess"
+#     account_keys       = ["development"]
+#   }
+#   security-auditors = {
+#     group_display_name = "aws-security-auditors"
+#     permission_set     = "SecurityAuditorAccess"
+#     account_keys       = ["security", "logging", "shared_services", "development", "production"]
+#   }
+#   admins = {
+#     group_display_name = "aws-admins-pim"
+#     permission_set     = "AdministratorAccess"
+#     account_keys       = ["development", "production"]
+#   }
+# }
+entra_group_assignments  = {}
+enable_iam_saml_fallback = false # legacy IAM SAML roles; needs entra_saml_metadata_path
