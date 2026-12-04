@@ -54,6 +54,8 @@ IAM Identity Center (formerly AWS SSO) provides SAML 2.0 federation with externa
 | Third-party PAM (CyberArk, BeyondTrust) | Additional cost and complexity; not needed for AWS-only portfolio |
 | IAM SAML provider per account for Entra ID | Per-account provider and role sprawl; kept only as an opt-in fallback (`enable_iam_saml_fallback`) for accounts without Identity Center |
 
+**Persona permission sets:** access is modelled on what people do (LandingZoneAdmin, PlatformEngineer, SecurityEngineer, ReadOnly, BillingViewer, ApplicationDeveloper), not on job titles, so the sets stay stable as teams and accounts change. Each persona has an explicit scope: account list, session length and a deny list for escalation, audit tampering and unapproved Regions.
+
 **Entra ID:** users and groups arrive by SCIM; Terraform only assigns the synchronised groups to permission sets (`entra_group_assignments`), so no identities are created or stored in code.
 
 ### 4. Well-Architected Alignment

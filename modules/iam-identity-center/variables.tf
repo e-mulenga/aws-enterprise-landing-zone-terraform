@@ -97,3 +97,21 @@ variable "approved_regions" {
   type        = list(string)
   default     = ["af-south-1", "eu-west-1", "us-east-1"]
 }
+
+variable "management_account_id" {
+  description = "ID of the management account. When set, the key \"management\" can be used in the account keys below and in entra_group_assignments. BillingViewer needs it to see consolidated billing."
+  type        = string
+  default     = ""
+}
+
+variable "platform_engineer_account_keys" {
+  description = "Keys of var.accounts where the PlatformEngineers group gets PlatformEngineer. Production is deployed through the pipeline, so it is not listed by default."
+  type        = list(string)
+  default     = ["shared_services", "development"]
+}
+
+variable "billing_viewer_account_keys" {
+  description = "Account keys where the BillingViewers group gets BillingViewer. \"management\" requires management_account_id."
+  type        = list(string)
+  default     = ["management"]
+}

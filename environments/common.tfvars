@@ -84,7 +84,8 @@ create_acm_certificates = true
 enable_ecr              = true
 ecr_keep_last_images    = 10
 github_oidc_mode        = "create"
-route53_domain_name     = ""
+route53_domain_name     = "yourdomain@example.com"
+alert_email             = "cloudteam@example.com"
 
 # ---- GitHub Actions roles (one per portfolio repository) ----
 # Each entry creates one IAM role trusted only for that repository's listed branches and GitHub
@@ -147,27 +148,38 @@ github_oidc_repositories = {
 
 # ---- Microsoft Entra ID federation (Identity Center, groups synchronised by SCIM) ----
 # Uncomment after the Entra groups have synchronised into Identity Center (the lookup fails if a group
-# does not exist yet). account_keys: security, logging, shared_services, development, production.
-# Administrator access goes to a group managed by Entra PIM for Groups.
+# does not exist yet). Permission sets are personas: LandingZoneAdmin, PlatformEngineer, SecurityEngineer,
+# ReadOnly, BillingViewer, ApplicationDeveloper. account_keys: security, logging, shared_services,
+# development, production, management. Administrator access goes to a group managed by Entra PIM for Groups.
 # entra_group_assignments = {
-#   readonly = {
+#   auditors = {
 #     group_display_name = "aws-readonly"
-#     permission_set     = "ReadOnlyAccess"
+#     permission_set     = "ReadOnly"
 #     account_keys       = ["security", "logging", "shared_services", "development", "production"]
 #   }
 #   developers = {
 #     group_display_name = "aws-developers"
-#     permission_set     = "DeveloperAccess"
+#     permission_set     = "ApplicationDeveloper"
 #     account_keys       = ["development"]
 #   }
-#   security-auditors = {
-#     group_display_name = "aws-security-auditors"
-#     permission_set     = "SecurityAuditorAccess"
+#   platform-engineers = {
+#     group_display_name = "aws-platform-engineers"
+#     permission_set     = "PlatformEngineer"
+#     account_keys       = ["shared_services", "development"]
+#   }
+#   security-engineers = {
+#     group_display_name = "aws-security-engineers"
+#     permission_set     = "SecurityEngineer"
 #     account_keys       = ["security", "logging", "shared_services", "development", "production"]
+#   }
+#   finops = {
+#     group_display_name = "aws-finops"
+#     permission_set     = "BillingViewer"
+#     account_keys       = ["management"]
 #   }
 #   admins = {
 #     group_display_name = "aws-admins-pim"
-#     permission_set     = "AdministratorAccess"
+#     permission_set     = "LandingZoneAdmin"
 #     account_keys       = ["development", "production"]
 #   }
 # }

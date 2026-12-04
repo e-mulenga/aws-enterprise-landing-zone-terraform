@@ -286,10 +286,11 @@ aws identitystore describe-user \
   --filters '[{"AttributePath":"UserName","AttributeValue":"user@company.com"}]' \
   --query 'Users[0].UserId' --output text
 
-# Get permission set ARN (e.g. DeveloperAccess)
+# Get permission set ARN (e.g. ApplicationDeveloper)
 PERM_SET_ARN=$(aws sso-admin list-permission-sets \
   --instance-arn "${SSO_INSTANCE_ARN}" \
   --query 'PermissionSets[0]' --output text)
+# list returns ARNs only; match the name with: aws sso-admin describe-permission-set --permission-set-arn <arn> --query PermissionSet.Name
 
 # Assign user to account with permission set
 aws sso-admin create-account-assignment \

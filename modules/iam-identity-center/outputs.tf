@@ -3,7 +3,7 @@ output "admin_group_id" {
 }
 
 output "administrator_perm_set_arn" {
-  value = aws_ssoadmin_permission_set.administrator.arn
+  value = aws_ssoadmin_permission_set.landing_zone_admin.arn
 }
 
 output "read_only_perm_set_arn" {
@@ -11,20 +11,12 @@ output "read_only_perm_set_arn" {
 }
 
 output "developer_perm_set_arn" {
-  value = aws_ssoadmin_permission_set.developer.arn
+  value = aws_ssoadmin_permission_set.application_developer.arn
 }
 
 output "permission_set_arns" {
   description = "ARNs of every permission set, by name."
-  value = merge(
-    {
-      AdministratorAccess   = aws_ssoadmin_permission_set.administrator.arn
-      ReadOnlyAccess        = aws_ssoadmin_permission_set.read_only.arn
-      DeveloperAccess       = aws_ssoadmin_permission_set.developer.arn
-      SecurityAuditorAccess = aws_ssoadmin_permission_set.security_auditor.arn
-    },
-    { for k, p in aws_ssoadmin_permission_set.custom : k => p.arn }
-  )
+  value       = local.permission_set_arns
 }
 
 output "sso_instance_arn" {

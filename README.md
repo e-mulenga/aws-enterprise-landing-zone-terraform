@@ -6,7 +6,7 @@
 [![Terraform](https://img.shields.io/badge/Terraform-%3E%3D1.6.0-623CE4.svg)](https://www.terraform.io)
 [![AWS Provider](https://img.shields.io/badge/AWS_Provider-~%3E5.40-FF9900.svg)](https://registry.terraform.io/providers/hashicorp/aws)
 
-> **Portfolio Position 1 of 6** — Enterprise Cloud Platform  
+> **Portfolio Position 1** — Enterprise Cloud Platform  
 > Foundation layer providing secure multi-account governance for all downstream platform repositories.
 
 ---
@@ -42,7 +42,7 @@ This repository delivers a **production-grade, security-first AWS Landing Zone**
 
 The Landing Zone provisions a complete organisational hierarchy with dedicated Security, Logging, Shared Services, Development, and Production accounts. Every security control is automated: organisations-level CloudTrail, GuardDuty with malware protection, Security Hub with CIS v1.4 and FSBP standards, AWS Config with 20+ managed rules, seven Service Control Policies, KMS encryption for all services, and a 9-alarm CloudWatch security dashboard.
 
-This is **position 1 of 6** in an Enterprise Cloud Platform Portfolio, producing the account structure, IAM Identity Center configuration, and security baselines consumed by every downstream repository. All downstream repositories consume Landing Zone outputs through Terraform remote state and do not recreate shared infrastructure.
+This is **position 1** in an Enterprise Cloud Platform Portfolio, producing the account structure, IAM Identity Center configuration, and security baselines consumed by every downstream repository. All downstream repositories consume Landing Zone outputs through Terraform remote state and do not recreate shared infrastructure.
 
 **Key outcomes:**
 - Zero-trust multi-account architecture with complete audit trail
@@ -104,7 +104,7 @@ Organisations migrating to or growing on AWS frequently encounter:
 - Security Hub with CIS 1.4, FSBP, and NIST 800-53 standards
 - AWS Config with 20 managed rules
 - KMS CMKs for CloudTrail, Config, GuardDuty, and Backup
-- IAM Identity Center with 4 permission sets
+- IAM Identity Center with 6 persona permission sets (LandingZoneAdmin, PlatformEngineer, SecurityEngineer, ReadOnly, BillingViewer, ApplicationDeveloper)
 - Microsoft Entra ID federation: SCIM-synchronised groups assigned to permission sets, plus an optional boundary-capped IAM SAML fallback
 - AWS Backup with vault lock and cold storage lifecycle
 - 9 CloudWatch metric filter alarms + security dashboard
@@ -177,7 +177,7 @@ flowchart TB
 flowchart LR
     DEVS["Engineers\n(IdP / SAML)"]
     SSO["IAM Identity Center\n(SAML Federation)"]
-    PERMS["Permission Sets\nAdmin / Dev / ReadOnly / Auditor"]
+    PERMS["Permission Sets\nLandingZoneAdmin / PlatformEngineer / SecurityEngineer\nReadOnly / BillingViewer / ApplicationDeveloper"]
 
     DEVS -->|"authenticate"| SSO
     SSO -->|"assumes role in"| PERMS
@@ -251,7 +251,7 @@ flowchart TD
 
 | Attribute | Value |
 |---|---|
-| **Position** | 1 of 6 — Foundation Layer |
+| **Position** | 1 — Foundation Layer |
 | **Type** | Infrastructure & Governance |
 | **Deployment order** | Must be deployed first |
 
@@ -326,7 +326,22 @@ flowchart TD
 
 **Alternatives considered:** Individual IAM users per account, AWS SSO (legacy), third-party PAM tools. IAM Identity Center is the AWS-native successor with full Organizations integration.
 
-**Microsoft Entra ID federation:** Entra users and groups reach the identity store through SCIM (configured in Entra and Identity Center, not in Terraform). The `iam-identity-center` module looks the groups up by display name and assigns them to permission sets through `entra_group_assignments` in `environments/common.tfvars`. Each assignment names the permission set and the Landing Zone account keys (`security`, `logging`, `shared_services`, `development`, `production`). Administrator access belongs to a group managed by Entra PIM for Groups. Set `enable_iam_saml_fallback = true` only for accounts that do not use Identity Center: it creates an IAM SAML provider from the metadata file at `entra_saml_metadata_path` (git-ignored) and three roles (`readonly`, `devops`, `securityauditor`) capped by a permission boundary that blocks IAM escalation, audit tampering and calls outside `allowed_regions`. The management account is not in the account map, so assignments there stay manual. The groups must exist before the assignment is applied, so leave `entra_group_assignments` empty until the first SCIM sync has run.
+**Persona permission sets:** permission sets describe what a person does on AWS, not their job title, so a new team member is placed by activity and the sets stay stable as accounts are added.
+
+| Permission set | Purpose | Access | Session | Default accounts |
+|---|---|---|---|---|
+| `LandingZoneAdmin` | Full platform administration | `AdministratorAccess`; assign to a PIM-managed group | 2 h | All member accounts |
+| `PlatformEngineer` | Infrastructure and deployment operations | `PowerUserAccess` plus IAM read and `PassRole` to organisation-prefixed roles for compute and orchestration services; denies IAM users and keys, audit-trail and detector tampering, and calls outside approved Regions | 4 h | `shared_services`, `development` |
+| `SecurityEngineer` | Security tooling and investigations | `SecurityAudit` plus GuardDuty, Security Hub, Inspector, Macie, Detective, Access Analyzer, Config, CloudTrail and log queries, with finding triage; denies logging and detector changes and secret values | 4 h | All member accounts |
+| `ReadOnly` | Audit and reporting | `ReadOnlyAccess`; secret values denied | 8 h | All member accounts |
+| `BillingViewer` | FinOps and cost analysis | Billing, Cost Explorer, Budgets, Savings Plans, Compute Optimizer and Cost Optimization Hub, read-only; no resource access | 8 h | `management` |
+| `ApplicationDeveloper` | Workload deployment within approved boundaries | Scoped compute, storage, messaging and container deployment; denies IAM users and keys, security-service tampering and calls outside approved Regions | 8 h | `development` |
+
+Built-in groups (`Administrators`, `PlatformEngineers`, `SecurityEngineers`, `Auditors`, `BillingViewers`, `Developers`) carry these assignments for directories managed in Identity Center itself; with Entra ID, use `entra_group_assignments` instead. Account scope is set with `developer_account_keys`, `platform_engineer_account_keys` and `billing_viewer_account_keys`. Custom permission sets are still supported through `identity_center_custom_permission_sets`.
+
+> **Upgrading from the four original permission sets:** `AdministratorAccess`, `DeveloperAccess`, `SecurityAuditorAccess` and `ReadOnlyAccess` are replaced by the personas above. Identity Center fixes a permission set's name when it is created, so the renamed sets are re-created and their account assignments with them. Apply in a quiet window, then re-sign in: the role names change from `AWSReservedSSO_DeveloperAccess_*` to `AWSReservedSSO_ApplicationDeveloper_*`, and the Service Catalog launch principals follow automatically. `ReadOnly` previously had no assignments; it now goes to the `Auditors` group.
+
+**Microsoft Entra ID federation:** Entra users and groups reach the identity store through SCIM (configured in Entra and Identity Center, not in Terraform). The `iam-identity-center` module looks the groups up by display name and assigns them to permission sets through `entra_group_assignments` in `environments/common.tfvars`. Each assignment names the permission set and the Landing Zone account keys (`security`, `logging`, `shared_services`, `development`, `production`, and `management`). Administrator access belongs to a group managed by Entra PIM for Groups. Set `enable_iam_saml_fallback = true` only for accounts that do not use Identity Center: it creates an IAM SAML provider from the metadata file at `entra_saml_metadata_path` (git-ignored) and three roles (`readonly`, `devops`, `securityauditor`) capped by a permission boundary that blocks IAM escalation, audit tampering and calls outside `allowed_regions`. The management account is available as the key `management`, which is how `BillingViewer` sees consolidated billing. The groups must exist before the assignment is applied, so leave `entra_group_assignments` empty until the first SCIM sync has run.
 
 **Well-Architected alignment:**
 - Security: Short-lived credentials, MFA enforced, least-privilege permission sets
@@ -986,6 +1001,22 @@ aws securityhub get-findings \
 
 ## 16. AWS Well-Architected Review
 
+AWS restructured the Framework on 16 November 2026: the six pillar whitepapers became one document, split into **Cloud Foundations** (45 environment-wide best practices in seven capabilities, assessed once per environment) and **Cloud Workloads** (216 best practices, reviewed per workload). A Landing Zone is a Foundations deliverable, so it is mapped to the Foundations capabilities first and to the pillars second.
+
+### Cloud Foundations
+
+| Foundations capability | Implementation in this Landing Zone |
+|---|---|
+| Multi-account environment | AWS Organizations, OU structure, account vending, SCPs, tag policies |
+| Identity and access management | IAM Identity Center with persona permission sets, Entra ID federation, no IAM users, OIDC for CI/CD, root-user SCP, Access Analyzer |
+| Central observability management | Organisation CloudTrail with Insights, CloudWatch alarms, Config, dashboards |
+| Resource and inventory management | Config recorder and aggregator, tag policies and default tags, Resource Access Manager shares |
+| Security and compliance | GuardDuty, Security Hub, Config conformance packs, Inspector and Macie (opt-in), KMS key strategy, centralised log archive |
+| Cloud financial management | Account-per-OU budgets with an optional spend-lock SCP, Cost Anomaly Detection, cost allocation tags |
+| Networking and connectivity | Primary and DR VPCs, DNS Firewall and resolver query logging (opt-in), PrivateLink endpoints (opt-in), flow logs |
+
+**Open items against the new Foundations scope:** emergency (break-glass) access is covered by the short-session `LandingZoneAdmin` set and the root-user SCP, but a documented break-glass procedure and centralised root access management are not yet in the runbook; both are listed under Future Enhancements. Pillar tables below remain the workload-level view.
+
 ### Operational Excellence
 
 | Practice | Implementation |
@@ -1000,7 +1031,7 @@ aws securityhub get-findings \
 
 | Practice | Implementation |
 |---|---|
-| Strong identity foundation | IAM Identity Center, no IAM users, OIDC for CI/CD |
+| Strong identity foundation | IAM Identity Center with persona permission sets, no IAM users, OIDC for CI/CD |
 | Enable traceability | Organisation CloudTrail, CloudTrail Insights, all API logged |
 | Apply security at all layers | SCPs (org), Config rules (account), KMS (data), GuardDuty (runtime) |
 | Automate security best practices | SCPs prevent misconfiguration before it occurs |
@@ -1126,6 +1157,8 @@ aws securityhub get-findings \
 | AWS IAM Access Analyzer cross-account | High | Small | Security |
 | Inspector v2 for EC2 + container scanning | Medium | Medium | Security |
 | AWS Firewall Manager for WAF + Shield | Medium | Medium | Reliability |
+| Break-glass procedure and centralised root access management for member accounts | High | Small | Security |
+| IAM Identity Center multi-Region replication (needs a multi-Region customer managed KMS key and an external IdP or the Identity Center directory; confirm supported Regions first) | Medium | Medium | Reliability |
 | Centralised patch management (SSM) | Medium | Medium | Operational Excellence |
 | S3 Intelligent-Tiering for log storage | Low | Small | Cost Optimization |
 | Terraform Sentinel policies | Low | Large | Governance |

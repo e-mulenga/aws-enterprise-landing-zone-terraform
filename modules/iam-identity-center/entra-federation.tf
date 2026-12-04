@@ -9,10 +9,12 @@
 locals {
   permission_set_arns = merge(
     {
-      AdministratorAccess   = aws_ssoadmin_permission_set.administrator.arn
-      ReadOnlyAccess        = aws_ssoadmin_permission_set.read_only.arn
-      DeveloperAccess       = aws_ssoadmin_permission_set.developer.arn
-      SecurityAuditorAccess = aws_ssoadmin_permission_set.security_auditor.arn
+      LandingZoneAdmin     = aws_ssoadmin_permission_set.landing_zone_admin.arn
+      PlatformEngineer     = aws_ssoadmin_permission_set.platform_engineer.arn
+      SecurityEngineer     = aws_ssoadmin_permission_set.security_engineer.arn
+      ReadOnly             = aws_ssoadmin_permission_set.read_only.arn
+      BillingViewer        = aws_ssoadmin_permission_set.billing_viewer.arn
+      ApplicationDeveloper = aws_ssoadmin_permission_set.application_developer.arn
     },
     { for k, p in aws_ssoadmin_permission_set.custom : k => p.arn }
   )
@@ -51,17 +53,17 @@ resource "aws_ssoadmin_account_assignment" "entra_group" {
   principal_id   = data.aws_identitystore_group.entra[each.value.group_name].group_id
   principal_type = "GROUP"
 
-  target_id   = var.accounts[each.value.account_key]
+  target_id   = local.assignment_accounts[each.value.account_key]
   target_type = "AWS_ACCOUNT"
 
   lifecycle {
     precondition {
       condition     = contains(keys(local.permission_set_arns), each.value.permission_set)
-      error_message = "permission_set '${each.value.permission_set}' does not exist. Use AdministratorAccess, ReadOnlyAccess, DeveloperAccess, SecurityAuditorAccess or a custom permission set name."
+      error_message = "permission_set '${each.value.permission_set}' does not exist. Use LandingZoneAdmin, PlatformEngineer, SecurityEngineer, ReadOnly, BillingViewer, ApplicationDeveloper or a custom permission set name."
     }
     precondition {
-      condition     = contains(keys(var.accounts), each.value.account_key)
-      error_message = "account key '${each.value.account_key}' is not in the Landing Zone account map (${join(", ", keys(var.accounts))})."
+      condition     = contains(keys(local.assignment_accounts), each.value.account_key)
+      error_message = "account key '${each.value.account_key}' is not available (${join(", ", keys(local.assignment_accounts))}). The key \"management\" needs management_account_id."
     }
   }
 }

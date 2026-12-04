@@ -186,6 +186,7 @@ module "iam_identity_center" {
   organization_name      = var.organization_name
   admin_group_name       = var.admin_group_name
   accounts               = module.accounts[0].account_map
+  management_account_id  = data.aws_caller_identity.current.account_id
   custom_permission_sets = var.identity_center_custom_permission_sets
 
   # Microsoft Entra ID federation
