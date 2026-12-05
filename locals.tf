@@ -169,6 +169,7 @@ locals {
     {
       "regions/primary"                    = { value = module.networking_af_south_1.region }
       "regions/dr"                         = { value = module.networking_eu_west_1.region }
+      "regions/global"                     = { value = data.aws_region.global.name }
       "regions/allowed"                    = { value = join(",", var.allowed_regions), type = "StringList" }
       "network/primary/vpc-id"             = { value = module.networking_af_south_1.vpc_id }
       "network/primary/vpc-cidr"           = { value = module.networking_af_south_1.vpc_cidr_block }

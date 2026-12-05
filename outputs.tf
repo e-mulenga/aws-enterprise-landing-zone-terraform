@@ -106,7 +106,33 @@ output "backup_dr_vault_arn" {
   value       = try(module.backup[0].dr_vault_arn, null)
 }
 
-# ------- Networking / Security Group / NAT / VPC Flow Logs Outputs ---------------
+# ------- Networking / Security Group / NAT / VPC Flow Logs / Regions Outputs ---------------
+
+output "primary_region" {
+  description = "Primary workload Region."
+  value       = module.networking_af_south_1.region
+}
+
+output "dr_region" {
+  description = "Secondary / disaster recovery Region."
+  value       = module.networking_eu_west_1.region
+}
+
+output "global_region" {
+  description = "Global services Region (CloudFront certificates, Cost and Usage Report, global-event alarms)."
+  value       = data.aws_region.global.name
+}
+
+output "regions" {
+  description = "All Region roles in one object: primary workload, secondary/DR, global services, and the approved list the SCPs enforce."
+  value = {
+    primary = module.networking_af_south_1.region
+    dr      = module.networking_eu_west_1.region
+    global  = data.aws_region.global.name
+    allowed = var.allowed_regions
+  }
+}
+
 output "af_south_1" {
   description = "Primary Region (af-south-1) networking."
   value = {

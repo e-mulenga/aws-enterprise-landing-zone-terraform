@@ -4,6 +4,10 @@
 # Cost rule: anything that bills per hour stays off until a workload needs it.
 # ============================================================
 
+# Primary Workload Region    : af-south-1
+# Secondary/DR Region        : eu-west-1
+# Global Services Region     : us-east-1
+
 aws_region      = "af-south-1"
 allowed_regions = ["af-south-1", "eu-west-1", "us-east-1"]
 
