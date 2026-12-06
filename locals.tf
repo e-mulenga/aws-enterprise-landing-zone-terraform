@@ -13,7 +13,7 @@ locals {
   )
 
   # Increment when an output name or shape changes in a breaking way.
-  contract_schema_version = "2"
+  contract_schema_version = "3"
 }
 
 # ============================================================
@@ -63,6 +63,28 @@ locals {
   interface_endpoints_dr_fallback = []
 
   deploy_vpc_endpoints_dr = var.enable_interface_endpoints_dr
+
+  # Interface VPC Endpoint configuration by region, shared between the
+  # vpc_interface_endpoints output and the available_endpoint_services output.
+  vpc_interface_endpoints = {
+    af_south_1 = {
+      enabled             = length(module.vpc_endpoints_af_south_1) > 0
+      security_group_id   = try(module.vpc_endpoints_af_south_1[0].security_group_id, null)
+      endpoint_ids        = try(module.vpc_endpoints_af_south_1[0].endpoint_ids, {})
+      endpoint_dns_names  = try(module.vpc_endpoints_af_south_1[0].endpoint_dns_names, {})
+      service_names       = try(module.vpc_endpoints_af_south_1[0].service_names, [])
+      private_dns_enabled = try(module.vpc_endpoints_af_south_1[0].private_dns_enabled, null)
+    }
+    eu_west_1 = {
+      enabled             = var.enable_interface_endpoints_dr
+      deployed            = local.deploy_vpc_endpoints_dr
+      security_group_id   = try(module.vpc_endpoints_eu_west_1[0].security_group_id, null)
+      endpoint_ids        = try(module.vpc_endpoints_eu_west_1[0].endpoint_ids, {})
+      endpoint_dns_names  = try(module.vpc_endpoints_eu_west_1[0].endpoint_dns_names, {})
+      service_names       = try(module.vpc_endpoints_eu_west_1[0].service_names, [])
+      private_dns_enabled = try(module.vpc_endpoints_eu_west_1[0].private_dns_enabled, null)
+    }
+  }
 }
 
 # ============================================================

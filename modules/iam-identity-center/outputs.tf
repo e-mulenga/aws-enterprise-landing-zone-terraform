@@ -19,6 +19,15 @@ output "permission_set_arns" {
   value       = local.permission_set_arns
 }
 
+output "permission_set_names" {
+
+  value = sort(
+    keys(
+      local.permission_set_arns
+    )
+  )
+}
+
 output "sso_instance_arn" {
   description = "ARN of the AWS IAM Identity Center instance."
   value       = try(local.sso_instance_arn, null)

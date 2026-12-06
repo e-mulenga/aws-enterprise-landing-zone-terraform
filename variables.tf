@@ -25,6 +25,12 @@ variable "aws_region" {
   default     = "af-south-1"
 }
 
+variable "aws_dr_region" {
+  type        = string
+  description = "DR AWS region for all resources."
+  default     = "eu-west-1"
+}
+
 variable "environment" {
   type        = string
   description = "Deployment environment: dev | test | prod."

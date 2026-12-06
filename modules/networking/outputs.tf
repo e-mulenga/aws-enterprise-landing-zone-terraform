@@ -67,7 +67,29 @@ output "public_route_table_ids" {
   value       = module.vpc.public_route_table_ids
 }
 
+output "database_route_table_ids" {
+  description = "Database route table IDs."
+
+  value = module.vpc.database_route_table_ids
+}
+
 output "gateway_endpoint_ids" {
-  description = "Gateway endpoint IDs by service (for example s3)."
-  value       = { for k, v in aws_vpc_endpoint.gateway : k => v.id }
+
+  description = "Gateway endpoint IDs by service."
+
+  value = {
+    for k, v in aws_vpc_endpoint.gateway :
+    k => v.id
+  }
+}
+
+output "gateway_endpoint_services" {
+
+  value = {
+    for k, v in aws_vpc_endpoint.gateway :
+    k => {
+      id           = v.id
+      service_name = v.service_name
+    }
+  }
 }
