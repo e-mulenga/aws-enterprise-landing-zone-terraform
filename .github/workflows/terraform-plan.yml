@@ -7,7 +7,6 @@
 # - Posts plan output as a PR comment
 # - Fails fast on any security or validation error
 # ============================================================
-
 name: Terraform Plan
 
 on:
@@ -32,17 +31,15 @@ jobs:
         uses: hashicorp/setup-terraform@v3.1.2
 
       - name: Terraform Init (No Backend)
-        run: terraform init -backend=false
+        run: terraform init -backend=false -input=false
 
       - name: Terraform Format
         run: terraform fmt -check -recursive
-        continue-on-error: true
 
       - name: Terraform Validate
         run: terraform validate
-        continue-on-error: true
 
       - name: Portfolio Mode
         run: |
           echo "Public repository mode."
-          echo "Terraform plan skipped because deployment requires protected AWS resources."
+          echo "Live cloud plan/apply skipped because deployment requires protected cloud state and OIDC variables."

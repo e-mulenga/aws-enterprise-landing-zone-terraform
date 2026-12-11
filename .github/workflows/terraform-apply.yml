@@ -5,11 +5,16 @@
 # manual approval via GitHub Environment protection rules).
 # Uses OIDC — no AWS access keys stored in GitHub Secrets.
 # ============================================================
-
 name: Terraform Apply
 
 on:
   workflow_dispatch:
+    inputs:
+      action:
+        description: Mode to run in portfolio safe mode
+        type: choice
+        options: [check, plan]
+        default: check
 
 permissions:
   contents: read
@@ -31,6 +36,6 @@ jobs:
         run: |
           if [ -z "${{ env.AWS_ROLE_ARN_DEV }}" ]; then
             echo "AWS credentials not configured. Skipping apply for public portfolio repository."
-          else
-            echo "Running deployment..."
+            exit 0
           fi
+          echo "Credentials detected; verify remote state before applying to already-deployed resources."

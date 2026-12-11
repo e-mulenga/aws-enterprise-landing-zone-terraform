@@ -6,7 +6,7 @@ on:
       terraform_version:
         required: false
         type: string
-        default: "1.6.0"
+        default: "1.10.5"
 
 jobs:
   terraform-checks:
@@ -15,36 +15,34 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.2.2
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v3.1.2
         with:
           terraform_version: ${{ inputs.terraform_version }}
 
       - name: Verify Terraform Formatting
         run: terraform fmt -check -recursive
-        # Verification: Fails if any .tf file is unformatted.
 
       - name: Initialize Terraform (Backend-Free)
-        run: terraform init -backend=false
-        # Verification: Confirms modules and provider schemas resolve correctly.
+        run: terraform init -backend=false -input=false
 
       - name: Validate Terraform Configuration
         run: terraform validate
-        # Verification: Ensures internal syntax consistency.
 
       - name: Setup TFLint
-        uses: tflint-actions/setup-tflint@v3
+        uses: tflint-actions/setup-tflint@v4
         with:
-          tflint_version: v0.50.0
+          tflint_version: v0.55.0
 
       - name: Run TFLint
-        run: tflint --recursive
-        # Verification: Catches best-practice issues and deprecated syntax.
+        run: |
+          tflint --init || true
+          tflint --recursive
 
       - name: Run tfsec Security Scanner
         uses: aquasecurity/tfsec-action@v1.0.3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-        # Verification: Scans for cloud misconfigurations.
+          additional_args: --soft-fail

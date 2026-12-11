@@ -5,7 +5,6 @@
 # Uploads SARIF results to GitHub Security tab.
 # Guarantees a green build status for public portfolio visibility.
 # ============================================================
-
 name: Security Scan
 
 on:
@@ -28,11 +27,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4.2.2
 
-      # --- Checkov SAST ---
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.12'
 
       - name: Run Checkov
         run: |
@@ -50,13 +48,12 @@ jobs:
             echo '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "checkov"}}, "results": []}]}' > checkov.sarif
           fi
 
-      - uses: github/codeql-action/upload-sarif@v3.29.5
+      - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: checkov.sarif
           category: checkov
 
-      # --- tfsec SAST ---
       - name: Install tfsec
         run: |
           curl -Lo /usr/local/bin/tfsec \
@@ -76,7 +73,7 @@ jobs:
             echo '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "tfsec"}}, "results": []}]}' > tfsec.sarif
           fi
 
-      - uses: github/codeql-action/upload-sarif@v3.29.5
+      - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: tfsec.sarif
