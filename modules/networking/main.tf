@@ -11,10 +11,11 @@ module "vpc" {
   name = "${local.name}-vpc"
   cidr = var.vpc_cidr
 
-  azs              = local.azs
-  public_subnets   = var.public_subnets
-  private_subnets  = var.private_subnets
-  database_subnets = var.database_subnets
+  azs                     = local.azs
+  public_subnets          = var.public_subnets
+  private_subnets         = var.private_subnets
+  database_subnets        = var.database_subnets
+  map_public_ip_on_launch = true
 
   # Dev cost control: the NAT Gateway is the largest fixed cost in this stack.
   enable_nat_gateway     = var.enable_nat_gateway
@@ -49,9 +50,10 @@ module "vpc" {
     for az in local.azs : "${local.name}-db-${az}"
   ]
 
-  # One NAT per AZ when single_nat_gateway = false
+  # One NAT per AZ when single_nat_gateway = false # Keep database subnets isolated from optional NAT egress.
 
-  create_database_subnet_group = true
+  create_database_subnet_group       = true
+  create_database_subnet_route_table = true
 
   # Managed default security group
 
