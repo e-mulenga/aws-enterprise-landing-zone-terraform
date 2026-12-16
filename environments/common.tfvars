@@ -189,3 +189,10 @@ github_oidc_repositories = {
 # }
 entra_group_assignments  = {}
 enable_iam_saml_fallback = false # legacy IAM SAML roles; needs entra_saml_metadata_path
+
+# ---- Shared alarm catalogue (docs/ALARM-CATALOGUE.md) ----
+# The Landing Zone creates every alarm; other repositories read monitoring.alarm_catalogue and create none.
+enable_shared_alarms     = true
+disabled_shared_alarms   = []   # for example ["lambda-errors"] to save alarms
+enable_federation_alarms = true # needs the CloudTrail log group
+federation_role_prefix   = "xcloud"

@@ -240,6 +240,11 @@ module "monitoring" {
   cloudtrail_log_group   = try(module.cloudtrail[0].log_group_name, var.existing_cloudtrail_log_group)
   enable_security_alarms = var.enable_security_alarms
 
+  enable_shared_alarms     = var.enable_shared_alarms
+  disabled_shared_alarms   = var.disabled_shared_alarms
+  enable_federation_alarms = var.enable_federation_alarms
+  federation_role_prefix   = var.federation_role_prefix
+
   enable_cost_anomaly_detection = var.enable_cost_anomaly_detection
   anomaly_threshold_usd         = var.cost_anomaly_threshold_usd
 

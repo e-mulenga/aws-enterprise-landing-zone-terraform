@@ -70,3 +70,28 @@ variable "anomaly_threshold_usd" {
     error_message = "anomaly_threshold_usd must be at least 1."
   }
 }
+
+# ---- Shared alarm catalogue (consumed by every other repository, never recreated there) ----
+variable "enable_shared_alarms" {
+  type        = bool
+  default     = true
+  description = "Create the shared service-wide alarm catalogue in the primary Region (NAT, DynamoDB, ALB, CodeBuild, Lambda). Each alarm watches every matching resource, so workload repositories create no alarms of their own."
+}
+
+variable "disabled_shared_alarms" {
+  type        = list(string)
+  default     = []
+  description = "Catalogue keys to leave out, for example [\"lambda-errors\"]. See docs/ALARM-CATALOGUE.md for the keys."
+}
+
+variable "enable_federation_alarms" {
+  type        = bool
+  default     = true
+  description = "Create the cross-cloud federation alarms (failed or foreign AssumeRoleWithWebIdentity). Needs cloudtrail_log_group."
+}
+
+variable "federation_role_prefix" {
+  type        = string
+  default     = "xcloud"
+  description = "Prefix of the IAM roles created by the trust federation repository (<prefix>-<environment>-<role>). Web identity sessions into any other role raise the foreign-role alarm."
+}

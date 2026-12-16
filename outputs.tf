@@ -247,6 +247,10 @@ output "Outputs" {
       dashboard_name              = try(module.monitoring[0].dashboard_name, null)
       alarm_names                 = try(one(module.monitoring[*].alarm_names), [])
       topic_arn                   = try(module.monitoring[0].alerts_topic_arn, null)
+      security_topic_arn          = try(module.monitoring[0].alerts_topic_arn_us_east_1, null)
+      alarm_catalogue             = try(module.monitoring[0].alarm_catalogue, {})
+      federation_role_prefix      = try(module.monitoring[0].federation_role_prefix, null)
+      alarm_inventory             = try(module.monitoring[0].alarm_inventory, { total = 0, by_region = {} })
     }
 
     ai_governance = {
@@ -350,7 +354,9 @@ output "Outputs" {
       }
 
       monitoring = {
-        topic_arn = try(module.monitoring[0].alerts_topic_arn, null), description = "SNS topic for alerts from the Landing Zone monitoring dashboard."
+        topic_arn          = try(module.monitoring[0].alerts_topic_arn, null), description = "SNS topic for alerts from the Landing Zone monitoring dashboard."
+        security_topic_arn = try(module.monitoring[0].alerts_topic_arn_us_east_1, null), description = "SNS topic for the us-east-1 security alarms."
+        alarm_catalogue    = try(module.monitoring[0].alarm_catalogue, {}), description = "Every alarm the Landing Zone creates, by short name (name, arn, kind, region, topic_arn, scope). Consumers reference these and never create alarms, metric filters or alert policies."
       }
 
       ecr = {

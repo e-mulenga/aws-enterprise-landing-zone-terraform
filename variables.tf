@@ -484,6 +484,30 @@ variable "enable_security_alarms" {
   default     = true
 }
 
+variable "enable_shared_alarms" {
+  type        = bool
+  description = "Shared service-wide alarm catalogue (NAT, DynamoDB, ALB, CodeBuild, Lambda). Other repositories consume it from the outputs and create no alarms."
+  default     = true
+}
+
+variable "disabled_shared_alarms" {
+  type        = list(string)
+  description = "Catalogue keys to leave out, see docs/ALARM-CATALOGUE.md."
+  default     = []
+}
+
+variable "enable_federation_alarms" {
+  type        = bool
+  description = "Alarms for failed or foreign AssumeRoleWithWebIdentity calls (cross-cloud trust). Needs a CloudTrail log group."
+  default     = true
+}
+
+variable "federation_role_prefix" {
+  type        = string
+  description = "Prefix of the IAM roles created by the trust federation repository (<prefix>-<environment>-<role>)."
+  default     = "xcloud"
+}
+
 # ---- DNS (existing Route 53 zone) ------------------------------------
 variable "route53_domain_name" {
   type        = string
