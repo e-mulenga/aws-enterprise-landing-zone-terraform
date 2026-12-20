@@ -45,7 +45,7 @@ resource "aws_kms_key" "shared" {
 }
 
 resource "aws_kms_alias" "shared" {
-  for_each = aws_kms_key.shared
+  for_each = local.create_cmk ? local.shared_keys : {}
 
   name          = "alias/${var.organization_name}-${var.environment}-shared-${each.key}"
   target_key_id = each.value.key_id
@@ -74,7 +74,7 @@ resource "aws_kms_replica_key" "shared" {
 }
 
 resource "aws_kms_alias" "replica" {
-  for_each = aws_kms_replica_key.shared
+  for_each = local.create_cmk && var.dr_replicas_enabled ? local.shared_keys : {}
   provider = aws.dr
 
   name          = "alias/${var.organization_name}-${var.environment}-shared-${each.key}"
